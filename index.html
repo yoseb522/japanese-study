@@ -698,7 +698,8 @@ h1,h2,h3{margin:0;line-height:1.3}
 </main>
 
 <footer class="footer wrap">
-  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.3 (1단계)</p>
+  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.4 (1단계)</p>
+  <p>v1.4 : 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ) 한 글자를 장음(あーー)으로 늘려 더 느리고 길게 읽어 줍니다. 마이크는 단어를 바꿀 때마다 이전 인식 세션을 끊고 새로 열어, 두 번째 단어부터 마이크가 안 들리던 iOS 문제를 고쳤습니다.</p>
   <p>v1.3 : 발음 연습을 글자 대신 <b>단어</b>로 바꿨습니다(か → かさ, カ → カメラ 등 142자 대표 단어). 마이크는 1~5순위 후보를 모두 보고, 짧은 어미·추임새가 붙어도 같은 발음으로 채점합니다.</p>
   <p>v1.2 : 발음 소리를 천천히 한 번만 들려주고, 모음만 있는 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ)은 한 단계 더 느리고 또렷하게 읽어 줍니다.</p>
   <p>v1.1 : 발음 소리를 천천히 두 번 들려주고, 마이크가 들은 말과 오류 코드를 화면에 그대로 보여 줍니다.</p>
@@ -1174,10 +1175,13 @@ const Speaker = (function () {
 
   /* 모음만 있는 아행 --------------------------------------------------------
    * あ·い·う·え·お / ア·イ·ウ·エ·オ 는 자음이 없어 소리가 유난히 짧게 들린다.
-   * 천천히 모드에서는 일반 글자(0.55)보다 한 단계 더 느린 0.40 으로 읽는다.
-   * (iOS 는 rate 가 너무 낮으면 무시하므로 0.4 아래로는 내리지 않는다.) */
+   * iOS 는 한 글자 모음을 rate 만 낮춰도 짧게 끊어 읽기 때문에, 천천히 모드에서는
+   *  ① TTS 에 넘기는 문자열만 장음 형태(あーー / アーー)로 늘리고
+   *  ② rate 도 일반 글자(0.55)보다 세 단계 더 느린 0.28 까지 낮춘다.
+   * 화면에 보이는 글자는 그대로 あ 이고, 넘기는 문자열만 바꾼다. */
   const VOWEL_ONLY = 'あいうえおアイウエオ';
-  const VOWEL_RATE = 0.40;
+  const VOWEL_RATE = 0.28;      /* 0.25~0.3 범위 — 모음이 길고 또렷하게 들리는 속도 */
+  const VOWEL_LONG = 'ーー';    /* 한 글자 모음을 길게 늘여 읽게 하는 장음 */
   const SINGLE_PAD = '、'; /* 한 글자 재생 끝에 붙이는 쉼 — 소리는 늘지 않고 여유만 생긴다 */
 
   function isVowelOnly(text) {
@@ -1235,10 +1239,13 @@ const Speaker = (function () {
     const repeat = Math.max(1, opts.repeat || mode.repeat);
     const gap = (opts.gap != null) ? opts.gap : mode.gap;
     const body = String(text);
-    /* 아행은 천천히 모드에서 한 단계 더 느리게 */
-    const rate = opts.rate || (slow && isVowelOnly(body) ? VOWEL_RATE : mode.rate);
-    /* 한 글자는 소리가 짧아 앞뒤가 잘리기 쉬우니 끝에 쉼(、)을 붙여 여유를 준다 */
-    const utterText = (slow && body.length === 1) ? body + SINGLE_PAD : body;
+    /* 아행 한 글자는 천천히 모드에서 장음으로 늘려 읽고 rate 도 더 낮춘다 */
+    const vowel = slow && isVowelOnly(body);
+    const rate = opts.rate || (vowel ? VOWEL_RATE : mode.rate);
+    /* 한 글자는 소리가 짧아 앞뒤가 잘리기 쉬우니 끝에 쉼(、)을 붙여 여유를 준다.
+       아행은 쉼 대신 장음(ーー)을 붙여 모음 자체를 길게 만든다. */
+    const utterText = vowel ? (body + VOWEL_LONG)
+                    : ((slow && body.length === 1) ? body + SINGLE_PAD : body);
 
     if (!voice) refreshVoice();
     clearTimers();
@@ -2101,6 +2108,9 @@ const Pron = {
   word: null,
   rec: null,
   listening: false,
+  starting: false,
+  startedOnce: false,
+  startTimer: null,
   answered: false,
   micBlocked: false,
   count: 0,
@@ -2108,6 +2118,9 @@ const Pron = {
   interim: '',
   lastError: '',
   stopTimer: null,
+  /* 이전 인식 세션을 끊고 새 인스턴스를 여는 사이에 두는 쉼(ms).
+     iOS 사파리는 이 쉼이 없으면 두 번째 세션에서 마이크를 열지 못한다. */
+  MIC_RESET_MS: 200,
   /* 앞뒤가 잘리지 않게 충분히 기다렸다가 멈춘다(사파리는 말이 끝나도 onend가 늦다) */
   MAX_LISTEN_MS: 9000,
 
@@ -2252,12 +2265,13 @@ const Pron = {
     const btn = $('#pronMicBtn');
     const label = $('#pronMicLabel');
     if (btn) {
-      btn.classList.toggle('listening', Pron.listening);
-      btn.textContent = Pron.listening ? '👂' : '🎤';
+      btn.classList.toggle('listening', Pron.listening || Pron.starting);
+      btn.textContent = (Pron.listening || Pron.starting) ? '👂' : '🎤';
       btn.disabled = !!Pron.micBlocked || Pron.answered;
     }
     if (label) {
-      if (Pron.listening) label.textContent = '듣고 있어요… 단어를 읽어 보세요';
+      if (Pron.starting) label.textContent = '마이크를 여는 중…';
+      else if (Pron.listening) label.textContent = '듣고 있어요… 단어를 읽어 보세요';
       else if (Pron.micBlocked) label.textContent = '텍스트 입력으로 진행해요';
       else label.textContent = '눌러서 발음하기';
     }
@@ -2270,7 +2284,20 @@ const Pron = {
     }
   },
 
-  /* --- 마이크 --- */
+  clearStartTimer() {
+    if (Pron.startTimer) {
+      try { clearTimeout(Pron.startTimer); } catch (e) { /* 무시 */ }
+      Pron.startTimer = null;
+    }
+  },
+
+  /* --- 마이크 --------------------------------------------------------------
+   *  iOS 사파리는 앞서 쓴 SpeechRecognition 세션이 남아 있으면 두 번째부터
+   *  마이크를 열지 못한다(첫 단어만 듣고 다음 단어부터 무응답).
+   *  → 시작할 때마다 이전 인스턴스를 abort() 로 끊고 핸들러를 모두 떼어 낸 뒤,
+   *    곧바로 start() 하지 않고 200ms 쉬었다가 **새 인스턴스**(new SR)로 시작한다.
+   *  (단, 한 번도 연 적 없는 첫 세션은 정리할 세션이 없고 iOS 가 사용자 제스처
+   *   안에서 시작해야 마이크 권한 창을 띄우므로 그때만 바로 시작한다.) */
   listen() {
     if (!Pron.target || Pron.answered) return;
     if (!Pron.SR) {
@@ -2279,7 +2306,35 @@ const Pron = {
       Pron.updateMicUI();
       return;
     }
-    if (Pron.listening) { Pron.stopListening(); return; }
+    /* 듣는 중이거나 마이크를 여는 중이면 한 번 더 누른 것으로 보고 깨끗이 멈춘다 */
+    if (Pron.listening || Pron.starting) { Pron.stopListening(); return; }
+
+    Pron.stopListening();        // 이전 세션 정리 (abort + 핸들러 제거 + 대기 타이머 정리)
+
+    /* 첫 세션 : 정리할 이전 세션이 없고, iOS 는 사용자 제스처 안에서 start() 해야
+       마이크 권한 창을 띄우므로 쉬지 않고 바로 새 인스턴스로 시작한다. */
+    if (!Pron.startedOnce) {
+      Pron.startedOnce = true;
+      Pron.beginSession();
+      return;
+    }
+
+    Pron.starting = true;
+    Pron.lastError = '';
+    Pron.setNotice('');
+    Pron.setHeard('준비 중', '마이크를 여는 중…', true);
+    Pron.updateMicUI();
+    Pron.startTimer = setTimeout(function () {
+      Pron.startTimer = null;
+      Pron.starting = false;
+      Pron.beginSession();
+    }, Pron.MIC_RESET_MS);
+  },
+
+  /** 새 인스턴스로 실제 인식을 시작한다 (첫 세션은 listen 안에서 바로, 이후는 200ms 뒤) */
+  beginSession() {
+    if (!Pron.target || Pron.answered) return;
+    Pron.starting = false;
 
     let rec;
     try {
@@ -2331,6 +2386,7 @@ const Pron = {
       const code = (ev && ev.error) ? String(ev.error) : 'unknown';
       Pron.lastError = code;
       Pron.listening = false;
+      Pron.starting = false;
       Pron.clearStopTimer();
       Pron.rec = null;
       Pron.updateMicUI();
@@ -2339,6 +2395,7 @@ const Pron = {
 
     rec.onend = function () {
       Pron.listening = false;
+      Pron.starting = false;
       Pron.clearStopTimer();
       Pron.rec = null;
       Pron.updateMicUI();
@@ -2364,6 +2421,7 @@ const Pron = {
       rec.start();
     } catch (e) {
       Pron.listening = false;
+      Pron.starting = false;
       Pron.rec = null;
       Pron.handleMicError('start-failed');
       return;
@@ -2378,6 +2436,8 @@ const Pron = {
 
   stopListening() {
     Pron.clearStopTimer();
+    Pron.clearStartTimer();
+    Pron.starting = false;
     if (Pron.rec) {
       try {
         Pron.rec.onresult = null; Pron.rec.onerror = null; Pron.rec.onend = null; Pron.rec.abort();
