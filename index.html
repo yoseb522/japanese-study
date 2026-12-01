@@ -288,6 +288,20 @@ h1,h2,h3{margin:0;line-height:1.3}
 .pron-card{text-align:center}
 .num-line{display:flex;justify-content:center;margin-bottom:8px}
 .pron-reading{margin-top:4px;font-size:15px;font-weight:800;color:var(--muted)}
+.pron-word{
+  font-size:clamp(46px,13vw,68px);line-height:1.15;font-weight:600;text-align:center;
+  color:var(--ink);margin:8px 0 2px;letter-spacing:.02em;
+}
+.pron-word.is-char{color:var(--brand)}
+.pron-mean{margin-top:2px;font-size:15.5px;font-weight:800;color:var(--muted);text-align:center}
+.pron-target-row{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.pron-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border:1.5px dashed var(--line);
+  border-radius:999px;background:#fbfbff;
+}
+.pron-badge-label{font-size:11px;font-weight:800;color:var(--muted)}
+.pron-badge-char{font-size:22px;font-weight:700;color:var(--brand);line-height:1.1}
+.pron-badge-read{font-size:12px;font-weight:700;color:var(--muted)}
 .mic-area{margin:22px 0 6px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .mic-btn{
   width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;
@@ -558,7 +572,7 @@ h1,h2,h3{margin:0;line-height:1.3}
 
       <div class="card" id="pronSetup">
         <h2 class="card-title">발음 연습</h2>
-        <p class="card-sub">글자를 보고 한국어 발음을 소리 내어 말해 보세요. 마이크를 못 쓰는 상황이면 아래 칸에 발음을 적으면 됩니다.</p>
+        <p class="card-sub">그 글자가 들어간 짧은 단어(예: か → かさ, カ → カメラ)를 소리 내어 읽어 보세요. 단어로 말하면 마이크가 훨씬 잘 알아듣습니다. 마이크를 못 쓰면 아래 칸에 발음을 적으면 됩니다.</p>
         <div class="setup-grid">
           <label class="field">문자 범위
             <select id="pScript">
@@ -584,17 +598,25 @@ h1,h2,h3{margin:0;line-height:1.3}
       </div>
 
       <div class="card pron-card" id="pronGame" hidden>
-        <div class="num-line"><span class="pill" id="pronCounter">1번째 글자</span></div>
+        <div class="num-line"><span class="pill" id="pronCounter">1번째 단어</span></div>
         <div class="quiz-prompt">
-          <div class="q-label">이 글자를 읽어 보세요</div>
-          <div class="q-kana jp" id="pronKana">あ</div>
-          <div class="pron-reading" id="pronReading" hidden></div>
+          <div class="q-label" id="pronPromptLabel">이 단어를 소리 내어 읽어 보세요</div>
+          <div class="pron-word jp" id="pronWord">かさ</div>
+          <div class="pron-mean" id="pronMean">카사 · 우산</div>
+          <div class="pron-target-row">
+            <span class="pron-badge">
+              <span class="pron-badge-label">목표 글자</span>
+              <span class="pron-badge-char jp" id="pronKana">か</span>
+              <span class="pron-badge-read" id="pronCharRead">카 · ka</span>
+            </span>
+            <button class="btn btn-ghost btn-sm" id="pronSay" type="button">🔊 단어 듣기</button>
+          </div>
         </div>
 
         <div class="mic-area">
           <button class="mic-btn" id="pronMicBtn" type="button" aria-label="마이크로 발음하기">🎤</button>
           <div class="mic-label" id="pronMicLabel">눌러서 발음하기</div>
-          <p class="mic-hint">한 글자는 마이크가 잘 못 잡을 수 있어요. 안 될 땐 아래 텍스트 입력을 써 주세요.</p>
+          <p class="mic-hint">단어를 토박토박 읽어 보세요. 알아든지 못했을 때는 아래 텍스트 입력을 써 주세요.</p>
         </div>
 
         <div class="notice" id="pronNotice" hidden></div>
@@ -602,8 +624,8 @@ h1,h2,h3{margin:0;line-height:1.3}
         <div class="heard-line" id="pronHeard" hidden aria-live="polite"></div>
 
         <div class="text-row">
-          <label class="field">또는 한국어 발음으로 입력 (예: 카, 가, 츠, 즈)
-            <input id="pronInput" type="text" lang="ko" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="카" />
+          <label class="field">또는 발음을 입력 (예: 카사, kasa)
+            <input id="pronInput" type="text" lang="ko" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="카사" />
           </label>
           <button class="btn btn-primary" id="pronSubmit" type="button">확인</button>
         </div>
@@ -611,8 +633,8 @@ h1,h2,h3{margin:0;line-height:1.3}
         <div class="feedback" id="pronFeedback" hidden aria-live="polite"></div>
 
         <div class="row-actions" style="justify-content:center">
-          <button class="btn btn-ghost" id="pronSkip" type="button">다른 글자</button>
-          <button class="btn btn-primary" id="pronNext" type="button" hidden>다음 글자 →</button>
+          <button class="btn btn-ghost" id="pronSkip" type="button">다른 단어</button>
+          <button class="btn btn-primary" id="pronNext" type="button" hidden>다음 단어 →</button>
           <button class="btn btn-ghost" id="pronStop" type="button">연습 끝내기</button>
         </div>
       </div>
@@ -676,7 +698,8 @@ h1,h2,h3{margin:0;line-height:1.3}
 </main>
 
 <footer class="footer wrap">
-  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.2 (1단계)</p>
+  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.3 (1단계)</p>
+  <p>v1.3 : 발음 연습을 글자 대신 <b>단어</b>로 바꿨습니다(か → かさ, カ → カメラ 등 142자 대표 단어). 마이크는 1~5순위 후보를 모두 보고, 짧은 어미·추임새가 붙어도 같은 발음으로 채점합니다.</p>
   <p>v1.2 : 발음 소리를 천천히 한 번만 들려주고, 모음만 있는 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ)은 한 단계 더 느리고 또렷하게 읽어 줍니다.</p>
   <p>v1.1 : 발음 소리를 천천히 두 번 들려주고, 마이크가 들은 말과 오류 코드를 화면에 그대로 보여 줍니다.</p>
   <p>마이크 발음 인식은 <b>localhost</b> 또는 <b>https</b> 주소로 열 때 동작합니다. 파일을 그냥 더블클릭(file://)하면 텍스트 입력 모드로 진행돼요. 처음 한 번은 마이크 사용을 <b>허용</b>으로 눌러 주세요.</p>
@@ -1836,14 +1859,17 @@ const Quiz = {
 };
 
 /* ============================================================================
- *  [SECTION 8] 발음 연습 (마이크 인식 + 한국어 텍스트 입력)
+ *  [SECTION 8] 발음 연습 (단어 읽기 · 마이크 인식 + 텍스트 입력)
  *  ----------------------------------------------------------------------------
- *  ▸ 마이크는 ja-JP 음성 인식(SpeechRecognition)을 씁니다.
- *  ▸ 한 글자만 말하면 인식기가 히라가나 대신 가타카나(カ), 장음(カー),
- *    한자(蚊·化·課)로 바꿔 주는 일이 많아 아래를 모두 정답으로 봅니다.
- *      1) 한국어 발음 / 로마자 / 히라가나·가타카나 그대로
- *      2) 장음(ー·あいうえお)과 같은 글자 반복을 뺀 비교
- *      3) 자주 인식되는 1음절 한자의 읽기 (SPOKEN_KANJI)
+ *  ▸ 목표 글자가 들어간 짧은 단어(か → かさ)를 읽습니다. 한 글자만 말하면
+ *    인식기가 너무 자주 틀리기 때문에 단어로 연습합니다 (PRACTICE_WORDS).
+ *  ▸ 마이크는 ja-JP 음성 인식(SpeechRecognition)을 쓰고, maxAlternatives
+ *    (1~5순위)와 interim 결과를 모두 모아 하나라도 맞으면 정답 처리합니다.
+ *  ▸ 정답으로 보는 표기 : 단어·가타카나 표기·한자(傘)·한국어 발음(카사)·로마자(kasa).
+ *  ▸ 뒤에 붙은 짧은 어미·추임새(かさです·かさー)는 떼고 보고, 명백히 다른 소리
+ *    (かざ vs かさ, が vs か)는 구분합니다.
+ *  ▸ 단어가 거의 없는 글자(を·ヲ·ヂ·ヅ)만 글자 하나로 연습하고, 그때는
+ *    옛 규칙(moraLike · SPOKEN_KANJI)을 그대로 씁니다.
  *  ▸ 인식된 말과 오류 코드를 화면에 그대로 보여 주어 왜 안 됐는지 알 수 있게 합니다.
  * ========================================================================== */
 
@@ -1906,9 +1932,173 @@ const SPOKEN_KANJI = {
   '飛':['ぴ','ひ'], '風':['ぷ','ふう','かぜ']
 };
 
+/* 발음 연습 단어 (그 글자가 들어간 짧은 단어) ----------------------------
+ *  형식 : '글자': [ '단어', '한국어 발음', '뜻', '한자'(없으면 생략) ]
+ *  ▸ 발음 연습은 글자 하나 대신 이 단어를 읽습니다 (한 글자는 인식이 너무 빡빡해서).
+ *  ▸ 채점은 단어·가타카나 표기·한자·한국어 발음·로마자를 모두 정답으로 봅니다.
+ *  ▸ 단어가 거의 없는 글자(を·ヲ·ヂ·ヅ)는 표에 없고, 그때만 글자 하나로 연습합니다. */
+const PRACTICE_WORDS = {
+  /* ── 히라가나 청음 ── */
+  'あ': ['あめ', '아메', '비', '雨'],
+  'い': ['いぬ', '이누', '개', '犬'],
+  'う': ['うみ', '우미', '바다', '海'],
+  'え': ['えき', '에키', '역', '駅'],
+  'お': ['おと', '오토', '소리', '音'],
+  'か': ['かさ', '카사', '우산', '傘'],
+  'き': ['きのこ', '키노코', '버섯', '茸'],
+  'く': ['くつ', '쿠츠', '신발', '靴'],
+  'け': ['けさ', '케사', '오늘 아침', '今朝'],
+  'こ': ['こえ', '코에', '목소리', '声'],
+  'さ': ['さる', '사루', '원숭이', '猿'],
+  'し': ['しお', '시오', '소금', '塩'],
+  'す': ['すし', '스시', '초밥', '寿司'],
+  'せ': ['せかい', '세카이', '세계', '世界'],
+  'そ': ['そら', '소라', '하늘', '空'],
+  'た': ['たまご', '타마고', '계란', '卵'],
+  'ち': ['ちかてつ', '치카테츠', '지하철', '地下鉄'],
+  'つ': ['つき', '츠키', '달', '月'],
+  'て': ['てんき', '텐키', '날씨', '天気'],
+  'と': ['とり', '토리', '새', '鳥'],
+  'な': ['なつ', '나츠', '여름', '夏'],
+  'に': ['にく', '니쿠', '고기', '肉'],
+  'ぬ': ['ぬの', '누노', '천', '布'],
+  'ね': ['ねこ', '네코', '고양이', '猫'],
+  'の': ['のり', '노리', '김', '海苔'],
+  'は': ['はな', '하나', '꽃', '花'],
+  'ひ': ['ひる', '히루', '낮', '昼'],
+  'ふ': ['ふね', '후네', '배(선박)', '船'],
+  'へ': ['へび', '헤비', '뱀', '蛇'],
+  'ほ': ['ほし', '호시', '별', '星'],
+  'ま': ['まど', '마도', '창문', '窓'],
+  'み': ['みず', '미즈', '물', '水'],
+  'む': ['むし', '무시', '벌레', '虫'],
+  'め': ['めがね', '메가네', '안경', '眼鏡'],
+  'も': ['もり', '모리', '숲', '森'],
+  'や': ['やま', '야마', '산', '山'],
+  'ゆ': ['ゆき', '유키', '눈(雪)', '雪'],
+  'よ': ['よる', '요루', '밤', '夜'],
+  'ら': ['らくだ', '라쿠다', '낙타', '駱駝'],
+  'り': ['りんご', '링고', '사과', '林檎'],
+  'る': ['くるま', '쿠루마', '자동차', '車'],
+  'れ': ['れきし', '레키시', '역사', '歴史'],
+  'ろ': ['ろく', '로쿠', '여섯', '六'],
+  'わ': ['わに', '와니', '악어', '鰐'],
+  'ん': ['ほん', '혼', '책', '本'],
+  /* ── 히라가나 탁음·반탁음 ── */
+  'が': ['がっこう', '갓코우', '학교', '学校'],
+  'ぎ': ['かぎ', '카기', '열쇠', '鍵'],
+  'ぐ': ['かぐ', '카구', '가구', '家具'],
+  'げ': ['げんき', '겐키', '기운', '元気'],
+  'ご': ['ごはん', '고한', '밥', 'ご飯'],
+  'ざ': ['ざっし', '잣시', '잡지', '雑誌'],
+  'じ': ['じかん', '지칸', '시간', '時間'],
+  'ず': ['すず', '스즈', '방울', '鈴'],
+  'ぜ': ['かぜ', '카제', '바람', '風'],
+  'ぞ': ['ぞう', '조우', '코끼리', '象'],
+  'だ': ['からだ', '카라다', '몸', '体'],
+  'ぢ': ['はなぢ', '하나지', '코피', '鼻血'],
+  'づ': ['つづく', '츠즈쿠', '계속되다', '続く'],
+  'で': ['でんわ', '덴와', '전화', '電話'],
+  'ど': ['どうぶつ', '도우부츠', '동물', '動物'],
+  'ば': ['かばん', '카반', '가방', '鞄'],
+  'び': ['えび', '에비', '새우', '海老'],
+  'ぶ': ['ぶた', '부타', '돼지', '豚'],
+  'べ': ['たべる', '타베루', '먹다', '食べる'],
+  'ぼ': ['ぼうし', '보우시', '모자', '帽子'],
+  'ぱ': ['ぱん', '판', '빵', 'パン'],
+  'ぴ': ['えんぴつ', '엔피츠', '연필', '鉛筆'],
+  'ぷ': ['てんぷら', '텐푸라', '튀김', '天ぷら'],
+  'ぺ': ['ぺん', '펜', '펜', 'ペン'],
+  'ぽ': ['さんぽ', '산포', '산책', '散歩'],
+
+  /* ── 가타카나 청음 ── */
+  'ア': ['アイス', '아이스', '아이스크림'],
+  'イ': ['イス', '이스', '의자'],
+  'ウ': ['ウサギ', '우사기', '토끼'],
+  'エ': ['エアコン', '에어콘', '에어컨', '', ['aircon']],
+  'オ': ['オレンジ', '오렌지', '오렌지'],
+  'カ': ['カメラ', '카메라', '카메라'],
+  'キ': ['キウイ', '키위', '키위', '', ['kiwi']],
+  'ク': ['クッキー', '쿠키', '쿠키'],
+  'ケ': ['ケーキ', '케이크', '케이크'],
+  'コ': ['コアラ', '코알라', '코알라'],
+  'サ': ['サラダ', '샐러드', '샐러드'],
+  'シ': ['シャツ', '셔츠', '셔츠'],
+  'ス': ['スープ', '수프', '수프'],
+  'セ': ['セーター', '스웨터', '스웨터'],
+  'ソ': ['ソファ', '소파', '소파'],
+  'タ': ['タクシー', '택시', '택시'],
+  'チ': ['チーズ', '치즈', '치즈'],
+  'ツ': ['ツアー', '투어', '여행'],
+  'テ': ['テレビ', '테레비', '텔레비전'],
+  'ト': ['トマト', '토마토', '토마토'],
+  'ナ': ['ナイフ', '나이프', '칼'],
+  'ニ': ['ニュース', '뉴스', '뉴스', '', ['news']],
+  'ヌ': ['カヌー', '카누', '카누'],
+  'ネ': ['ネクタイ', '넥타이', '넥타이'],
+  'ノ': ['ノート', '노트', '공책'],
+  'ハ': ['ハム', '햄', '햄'],
+  'ヒ': ['ヒーター', '히터', '히터'],
+  'フ': ['フォーク', '포크', '포크'],
+  'ヘ': ['ヘア', '헤어', '머리'],
+  'ホ': ['ホテル', '호텔', '호텔'],
+  'マ': ['マスク', '마스크', '마스크'],
+  'ミ': ['ミルク', '밀크', '우유'],
+  'ム': ['ゲーム', '게임', '게임'],
+  'メ': ['メロン', '멜론', '멜론'],
+  'モ': ['メモ', '메모', '메모'],
+  'ヤ': ['タイヤ', '타이어', '타이어', '', ['tire']],
+  'ユ': ['ユーモア', '유머', '유머'],
+  'ヨ': ['ヨット', '요트', '요트'],
+  'ラ': ['ラジオ', '라디오', '라디오', '', ['radio']],
+  'リ': ['リンゴ', '링고', '사과'],
+  'ル': ['ルビー', '루비', '루비'],
+  'レ': ['レモン', '레몬', '레몬'],
+  'ロ': ['ロボット', '로봇', '로봇'],
+  'ワ': ['ワイン', '와인', '와인'],
+  'ン': ['パンダ', '판다', '판다'],
+  /* ── 가타카나 탁음·반탁음 ── */
+  'ガ': ['ガム', '가무', '껌'],
+  'ギ': ['ギター', '기타', '기타'],
+  'グ': ['グラス', '그라스', '유리잔'],
+  'ゲ': ['ゲスト', '게스트', '손님'],
+  'ゴ': ['ゴム', '고무', '고무'],
+  'ザ': ['ピザ', '피자', '피자'],
+  'ジ': ['ジュース', '주스', '주스'],
+  'ズ': ['ズボン', '즈봉', '바지'],
+  'ゼ': ['ゼリー', '젤리', '젤리'],
+  'ゾ': ['ゾウ', '조우', '코끼리'],
+  'ダ': ['ダンス', '댄스', '춤'],
+  'デ': ['デート', '데이트', '데이트'],
+  'ド': ['ドア', '도어', '문'],
+  'バ': ['バナナ', '바나나', '바나나'],
+  'ビ': ['ビール', '비루', '맥주'],
+  'ブ': ['ブラシ', '브러시', '솔'],
+  'ベ': ['ベッド', '베드', '침대'],
+  'ボ': ['ボタン', '보탄', '단추'],
+  'パ': ['パン', '빵', '빵'],
+  'ピ': ['ピアノ', '피아노', '피아노'],
+  'プ': ['プリン', '푸딩', '푸딩'],
+  'ペ': ['ペン', '펜', '펜'],
+  'ポ': ['ポスト', '포스트', '우체통']
+};
+
+/* 단어 뒤에 붙어도 같은 발음으로 보는 짧은 어미·추임새 ------------------- */
+const SPOKEN_TAIL = [
+  'です', 'でした', 'ですね', 'ですよ', 'ですか', 'でしょうか', 'ですけど', 'ですから', 'ですよね',
+  'ます', 'ました', 'ません', 'ましょう',
+  'でしょう', 'だろう', 'だよね', 'じゃない',
+  'っていう', 'という', 'って', 'ってば',
+  'ね', 'よ', 'か', 'の', 'な', 'さ', 'わ', 'と', 'や', 'も', 'は', 'が', 'を', 'ん', 'っ', 'ー'
+];
+
+/* 단어 앞에 붙어도 같은 발음으로 보는 추임새 ---------------------------------- */
+const SPOKEN_LEAD = ['えっと', 'ええと', 'えーと', 'あの', 'あのう', 'その', 'よう', 'んー', 'うーん', 'あー', 'えー', 'あっ', 'えっ'];
+
 const Pron = {
   SR: (typeof window !== 'undefined') ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null,
   target: null,
+  word: null,
   rec: null,
   listening: false,
   answered: false,
@@ -1935,6 +2125,7 @@ const Pron = {
     if ($('#pronStart')) $('#pronStart').addEventListener('click', () => Pron.start());
     if ($('#pronMicBtn')) $('#pronMicBtn').addEventListener('click', () => Pron.listen());
     if ($('#pronSubmit')) $('#pronSubmit').addEventListener('click', () => Pron.submitText());
+    if ($('#pronSay')) $('#pronSay').addEventListener('click', () => Pron.say());
     if ($('#pronInput')) $('#pronInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); Pron.submitText(); }
     });
@@ -2011,23 +2202,37 @@ const Pron = {
   renderTarget() {
     Pron.stopListening();
     Pron.target = pickOne(Pron.pool);
+    Pron.word = Pron.wordMeta(Pron.target);   // 연습 단어 (없으면 글자 하나로)
     Pron.answered = false;
     Pron.count += 1;
     Pron.interim = '';
     Pron.lastError = '';
 
-    $('#pronKana').textContent = Pron.target.kana;
-    $('#pronCounter').textContent = Pron.count + '번째 글자 · ' + STAGE1_DATA.scripts[Pron.target.script].label;
-    const reading = $('#pronReading');
-    reading.hidden = true;
-    reading.textContent = '';
+    const W = Pron.word;
+    const ch = Pron.target;
+    const wordEl = $('#pronWord');
+    if (wordEl) {
+      wordEl.textContent = W ? W.w : ch.kana;
+      wordEl.classList.toggle('is-char', !W);
+    }
+    const meanEl = $('#pronMean');
+    if (meanEl) meanEl.textContent = W ? (W.ko + ' · ' + W.mean) : (ch.ko.join(' / ') + ' · 글자 연습');
+    const promptEl = $('#pronPromptLabel');
+    if (promptEl) promptEl.textContent = W ? '이 단어를 소리 내어 읽어 보세요' : '이 글자를 소리 내어 읽어 보세요';
+    if ($('#pronKana')) $('#pronKana').textContent = ch.kana;
+    if ($('#pronCharRead')) $('#pronCharRead').textContent = ch.ko[0] + ' · ' + ch.romaji;
+    $('#pronCounter').textContent = Pron.count + '번째 ' + (W ? '단어' : '글자') + ' · ' + STAGE1_DATA.scripts[ch.script].label;
 
     $('#pronFeedback').hidden = true;
     Pron.setHeard('', '');
     const next = $('#pronNext');
     if (next) next.hidden = true;
     const input = $('#pronInput');
-    if (input) { input.value = ''; input.disabled = false; }
+    if (input) {
+      input.value = '';
+      input.disabled = false;
+      input.placeholder = W ? W.ko : ch.ko[0];
+    }
     const submit = $('#pronSubmit');
     if (submit) submit.disabled = false;
     const mic = $('#pronMicBtn');
@@ -2052,7 +2257,7 @@ const Pron = {
       btn.disabled = !!Pron.micBlocked || Pron.answered;
     }
     if (label) {
-      if (Pron.listening) label.textContent = '듣고 있어요… 글자를 읽어 보세요';
+      if (Pron.listening) label.textContent = '듣고 있어요… 단어를 읽어 보세요';
       else if (Pron.micBlocked) label.textContent = '텍스트 입력으로 진행해요';
       else label.textContent = '눌러서 발음하기';
     }
@@ -2088,7 +2293,8 @@ const Pron = {
       return;
     }
 
-    const heard = [];
+    const heard = [];    // final 결과의 1~5순위 후보 (전부 보관)
+    const live = [];     // interim 결과의 1~5순위 후보 (마지막 것만 유지)
     Pron.rec = rec;
     Pron.interim = '';
     Pron.lastError = '';
@@ -2097,20 +2303,26 @@ const Pron = {
       try {
         const results = (ev && ev.results) ? ev.results : [];
         let interim = '';
+        live.length = 0;
         for (let i = 0; i < results.length; i++) {
           const res = results[i];
           if (!res) continue;
+          const cands = [];
+          for (let j = 0; j < res.length; j++) {   // maxAlternatives 1~5순위 전부
+            const t = (res[j] && res[j].transcript) ? String(res[j].transcript).trim() : '';
+            if (t) cands.push(t);
+          }
+          if (!cands.length) continue;
           if (res.isFinal) {
-            for (let j = 0; j < res.length; j++) {
-              const t = (res[j] && res[j].transcript) ? String(res[j].transcript).trim() : '';
-              if (t && heard.indexOf(t) === -1) heard.push(t);
-            }
-          } else if (res[0] && res[0].transcript) {
-            interim += (interim ? ' ' : '') + String(res[0].transcript).trim();
+            cands.forEach(t => { if (heard.indexOf(t) === -1) heard.push(t); });
+          } else {
+            cands.forEach(t => { if (live.indexOf(t) === -1) live.push(t); });
+            interim += (interim ? ' ' : '') + cands[0];
           }
         }
         Pron.interim = interim;
         if (heard.length) Pron.setHeard('인식된 말', heard[0], false);
+        else if (live.length) Pron.setHeard('듣는 중', live[0], true);
         else if (interim) Pron.setHeard('듣는 중', interim, true);
       } catch (e) { /* 무시 */ }
     };
@@ -2131,7 +2343,9 @@ const Pron = {
       Pron.rec = null;
       Pron.updateMicUI();
       if (Pron.lastError || Pron.answered) return;   // onerror 에서 이미 안내함
-      const alts = heard.slice();
+      /* final·interim 후보를 모두 모아 하나라도 맞으면 정답 */
+      const alts = [];
+      heard.concat(live).forEach(t => { if (t && alts.indexOf(t) === -1) alts.push(t); });
       if (!alts.length && Pron.interim) alts.push(Pron.interim);
       if (!alts.length) {
         Pron.setHeard('', '');
@@ -2200,14 +2414,156 @@ const Pron = {
 
   /* --- 인식 결과 채점 ------------------------------------------------- */
 
-  /** 마이크로 들린 일본어(후보들)와 정답 비교 */
+  /** 목표 글자의 연습 단어 (없으면 null → 글자 하나로 연습) */
+  wordMeta(target) {
+    if (!target) return null;
+    const row = PRACTICE_WORDS[target.kana];
+    if (!row) return null;
+    const kanji = row[3] ? (Array.isArray(row[3]) ? row[3].slice() : [row[3]]) : [];
+    const extra = row[4] ? (Array.isArray(row[4]) ? row[4].slice() : [row[4]]) : [];
+    return { w: row[0], ko: row[1], mean: row[2], kanji: kanji, romaji: Pron.kanaRomaji(row[0]), romajiAlts: extra };
+  },
+
+  /** 단어를 로마자로 : かさ → kasa, がっこう → gakkou, ケーキ → keeki */
+  kanaRomaji(word) {
+    const combo = {
+      'きゃ':'kya','きゅ':'kyu','きょ':'kyo','しゃ':'sha','しゅ':'shu','しょ':'sho',
+      'ちゃ':'cha','ちゅ':'chu','ちょ':'cho','にゃ':'nya','にゅ':'nyu','にょ':'nyo',
+      'ひゃ':'hya','ひゅ':'hyu','ひょ':'hyo','みゃ':'mya','みゅ':'myu','みょ':'myo',
+      'りゃ':'rya','りゅ':'ryu','りょ':'ryo','ぎゃ':'gya','ぎゅ':'gyu','ぎょ':'gyo',
+      'じゃ':'ja','じゅ':'ju','じょ':'jo','びゃ':'bya','びゅ':'byu','びょ':'byo',
+      'ぴゃ':'pya','ぴゅ':'pyu','ぴょ':'pyo',
+      'ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo','てぃ':'ti','でぃ':'di',
+      'うぃ':'wi','うぇ':'we','うぉ':'wo','ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo'
+    };
+    const chars = Array.from(Pron.toHira(word));
+    let out = '';
+    let lastVowel = '';
+    let sokuon = false;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const two = ch + (chars[i + 1] || '');
+      let r = '';
+      if (combo[two]) { r = combo[two]; i += 1; }
+      else if (ch === 'っ') { sokuon = true; continue; }
+      else if (ch === 'ー') { r = lastVowel || ''; }
+      else {
+        const k = KANA_INDEX[ch] || KANA_INDEX[SCRIPT_PAIR[ch]];
+        r = k ? String(k.romaji || '') : ch;
+        if (!r || r === ch) { r = ''; }
+      }
+      if (!r) continue;
+      if (sokuon) {
+        sokuon = false;
+        const head = r.charAt(0);
+        if (head === 'c') r = 't' + r;
+        else if (/[bcdfghjklmpqrstvwxyz]/.test(head)) r = head + r;
+      }
+      out += r;
+      lastVowel = /[aeiou]$/.test(r) ? r.slice(-1) : '';
+    }
+    return out;
+  },
+
+  /** 마이크로 들린 일본어(후보들)와 목표 단어 비교 */
   gradeMic(alternatives) {
     const list = (alternatives || []).map(t => String(t || '').trim()).filter(Boolean);
     const uniq = list.filter((t, i) => list.indexOf(t) === i);
-    const ok = uniq.some(t => Pron.matchSpoken(t, Pron.target));
+    const ok = uniq.some(t => Pron.matchWord(t, Pron.target));
     const heard = uniq.join(' / ');
     if (heard) Pron.setHeard('인식된 말', heard, false);
     Pron.resolve(ok, heard ? '들은 말 : ' + heard : '');
+  },
+
+  /** 들린 말이 목표 단어(또는 단어가 없으면 글자)와 같은 소리인지 */
+  matchWord(text, target) {
+    if (!text || !target) return false;
+    const M = Pron.wordMeta(target);
+    if (!M) return Pron.matchSpoken(text, target);        // 단어 없는 글자(を·ヲ·ヂ·ヅ)
+    if (Pron.gradeWordText(text, target)) return true;    // 가나·가타카나·한자·한국어·로마자 그대로
+
+    const w = Pron.normalizeSpoken(M.w);
+    const h = Pron.normalizeSpoken(text);
+    if (!h || !w) return false;
+    const wm = Pron.moraeOf(w);
+    const hm = Pron.moraeOf(h);
+
+    // 1) 뒤에 어미·추임새가 붙은 경우 (かさです·かさー·かさ。)
+    if (h.indexOf(w) === 0) {
+      const rest = Pron.moraeOf(h.slice(w.length));
+      if (rest.length && (rest.length <= 1 || Pron.isTailFiller(rest))) return true;
+    }
+    // 2) 앞에 짧은 추임새가 붙은 경우 (えっとかさ)
+    if (h.indexOf(w) > 0) {
+      const pre = Pron.moraeOf(h.slice(0, h.indexOf(w)));
+      if (Pron.isLeadFiller(pre)) return true;
+    }
+    // 3) 끝이 한 음절 잘려 들린 경우 (かさ → か)
+    if (w.indexOf(h) === 0 && wm.length - hm.length === 1) return true;
+    // 4) 세 음절 이상은 첫 음절이 같으면 한 음절 차이까지
+    if (wm.length >= 3 && hm.length && hm[0] === wm[0] && Pron.moraDistance(hm, wm) <= 1) return true;
+    return false;
+  },
+
+  /** 단어의 허용 표기(가나·가타카나·한자·한국어·로마자)로 적었는지 */
+  gradeWordText(raw, target) {
+    const M = Pron.wordMeta(target);
+    if (!M) return Pron.gradeText(raw, target);
+    const cleaned = String(raw == null ? '' : raw).trim().replace(/[\s.,!?~〜·、。]/g, '');
+    if (!cleaned) return false;
+    if (String(M.ko).replace(/\s+/g, '') === cleaned) return true;          // 한국어 발음 (카사)
+    if (M.kanji.indexOf(cleaned) > -1) return true;                          // 한자 (傘)
+    const h = Pron.normalizeSpoken(cleaned);
+    if (h && h === Pron.normalizeSpoken(M.w)) return true;                   // かさ / カサ
+    const lower = cleaned.toLowerCase();
+    if (/^[a-z]+$/.test(lower) && (lower === M.romaji || (M.romajiAlts || []).indexOf(lower) > -1)) return true;           // kasa
+    return false;
+  },
+
+  /** 음절(모라) 단위 편집 거리 */
+  moraDistance(a, b) {
+    const s = a || [];
+    const t = b || [];
+    const dp = [];
+    for (let i = 0; i <= s.length; i++) { dp[i] = [i]; }
+    for (let j = 0; j <= t.length; j++) { dp[0][j] = j; }
+    for (let i = 1; i <= s.length; i++) {
+      for (let j = 1; j <= t.length; j++) {
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1)
+        );
+      }
+    }
+    return dp[s.length][t.length];
+  },
+
+  /** 뒤에 붙은 음절이 어미·추임새인지 (です·ね·よ·ー·っ 등) */
+  isTailFiller(morae) {
+    if (!morae || !morae.length) return false;
+    if (SPOKEN_TAIL.indexOf(morae.join('')) > -1) return true;
+    if (morae.every(m => m === 'ー' || m === 'っ')) return true;
+    let i = 0;
+    while (i < morae.length && (morae[i] === 'ー' || morae[i] === 'っ')) i += 1;
+    return i > 0 && SPOKEN_TAIL.indexOf(morae.slice(i).join('')) > -1;
+  },
+
+  isLeadFiller(morae) {
+    return SPOKEN_LEAD.indexOf((morae || []).join('')) > -1;
+  },
+
+  /** 앞에 붙은 추임새·장음 기호를 떼고 본다 */
+  stripLead(morae) {
+    if (!morae || !morae.length) return morae;
+    const joined = morae.join('');
+    for (let i = 0; i < SPOKEN_LEAD.length; i++) {
+      const L = SPOKEN_LEAD[i];
+      if (joined.indexOf(L) === 0 && joined.length > L.length) return Pron.moraeOf(joined.slice(L.length));
+    }
+    let i = 0;
+    while (i < morae.length - 1 && (morae[i] === 'ー' || morae[i] === 'っ')) i += 1;
+    return morae.slice(i);
   },
 
   /** 가타카나 → 히라가나 (발음만 비교하기 위해) */
@@ -2257,14 +2613,24 @@ const Pron = {
   },
 
   /** 들린 음절들이 목표 글자 하나를 읽은 것으로 볼 수 있는지
-   *  'か' / 'かあ' / 'かー' / 'かか' → 맞음, 'かき' / 'かい' → 아님 */
+   *  ▸ 첫 음절은 목표 글자와 같아야 한다 (が/か 처럼 다른 소리는 구분)
+   *  ▸ 뒤에 붙은 것은 여유로 본다 : かあ·かー、かか、かっ、한 음절 더(かい), かです 같은 어미
+   *  ▸ 길게 말한 다른 말(かさくら)은 정답이 아니다 */
   moraLike(morae, target) {
     const t = Pron.toHira(target.kana);
-    if (!morae || !morae.length || morae[0] !== t) return false;
+    if (!morae || !morae.length) return false;
+    const head = morae[0];
+    if (head !== t && head.charAt(0) !== t) return false;
     if (morae.length === 1) return true;
+    const rest = morae.slice(1);
     const v = Pron.targetVowel(target);
     const allowed = v ? Pron.vowelChars[v] : '';
-    return morae.slice(1).every(m => m === t || m === 'ー' || (allowed && allowed.indexOf(m[0]) > -1));
+    // (1) 장음(ー)·촉음(っ)·같은 글자·같은 모음행 늘임
+    if (rest.every(m => m === t || m === 'ー' || m === 'っ' || (allowed && allowed.indexOf(m.charAt(0)) > -1))) return true;
+    // (2) 한 음절만 더 (かさ·かい·かき)
+    if (rest.length === 1) return true;
+    // (3) 짧은 어미·추임새 (かです·かね·かよ)
+    return Pron.isTailFiller(rest);
   },
 
   /** 한자로 변환된 결과를 읽기(히라가나)로 펴 준다 */
@@ -2295,11 +2661,15 @@ const Pron = {
     const clean = Pron.normalizeSpoken(text);
     if (!clean) return false;
 
-    // 1) 가나만으로 비교 : 첫 음절이 같고, 뒤는 장음(かあ·かー)·같은 글자 반복이면 허용
-    //    ('かき'·'かい'처럼 다른 음절이 붙으면 발음이 다른 것으로 본다)
-    if (Pron.moraLike(Pron.moraeOf(clean), target)) return true;
+    // 1) 가나만으로 비교 : 첫 음절이 같고, 뒤는 장음·촉음·같은 글자·한 음절 여유·짧은 어미
+    const morae = Pron.moraeOf(clean);
+    if (Pron.moraLike(morae, target)) return true;
 
-    // 2) 한자 변환 결과 (蚊→か, 化→か, 課→か …)
+    // 2) 앞에 붙은 추임새(えっと·ー)를 떼고 다시
+    const body = Pron.stripLead(morae);
+    if (body && body.length !== morae.length && Pron.moraLike(body, target)) return true;
+
+    // 3) 한자 변환 결과 (蚊→か, 化→か, 課→か …)
     return Pron.kanjiReadings(clean).some(r => Pron.moraLike(Pron.moraeOf(r), target));
   },
 
@@ -2309,11 +2679,11 @@ const Pron = {
     const input = $('#pronInput');
     const raw = input ? input.value : '';
     if (!raw || !raw.trim()) {
-      Pron.setNotice('발음을 적어 주세요. 예: 카, 가, 츠, 즈');
+      Pron.setNotice(Pron.word ? '단어의 발음을 적어 주세요. 예: ' + esc(Pron.word.ko) : '발음을 적어 주세요. 예: 카, 가, 츠, 즈');
       if (input) input.focus();
       return;
     }
-    const ok = Pron.gradeText(raw, Pron.target);
+    const ok = Pron.gradeWordText(raw, Pron.target);
     Pron.resolve(ok, '입력한 발음 : ' + raw.trim());
   },
 
@@ -2342,22 +2712,24 @@ const Pron = {
     Store.recordAnswer(Pron.target.kana, ok);
 
     const ch = Pron.target;
-    const reading = $('#pronReading');
-    reading.hidden = false;
-    reading.textContent = ch.ko.join(' / ') + '  (' + ch.romaji + ')';
+    const W = Pron.word || Pron.wordMeta(ch);
+    const answer = W
+      ? (W.w + ' — ' + W.ko + ' (' + W.mean + ')')
+      : (ch.kana + ' — ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')');
 
     const group = STAGE1_DATA.groupInfo[ch.group];
     const tip = ch.tip ? ch.tip : group.tip;
     const box = $('#pronFeedback');
     box.className = 'feedback ' + (ok ? 'is-ok' : 'is-no');
     box.innerHTML =
-      '<span class="fb-main">' + (ok ? '발음 성공! 🎉' : '조금 달라요. 정답은 ' + esc(ch.ko.join(' / '))) + '</span>' +
-      esc(ch.kana + ' — ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')') +
+      '<span class="fb-main">' + (ok ? '발음 성공! 🎉' : '조금 달라요. 정답은 ' + esc(W ? W.ko : ch.ko.join(' / '))) + '</span>' +
+      esc(answer) +
       (heardText ? '<span class="fb-tip">' + esc(heardText) + '</span>' : '') +
+      (W ? '<span class="fb-tip">목표 글자 ' + esc(ch.kana + ' · ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')') + '</span>' : '') +
       '<span class="fb-tip">💡 ' + esc(tip) + '</span>';
     box.hidden = false;
 
-    if (ok) Speaker.speak(ch.kana);
+    if (ok) Speaker.speak(W ? W.w : ch.kana);
 
     const input = $('#pronInput');
     if (input) input.disabled = true;
@@ -2366,10 +2738,17 @@ const Pron = {
     const next = $('#pronNext');
     if (next) {
       next.hidden = false;
-      next.textContent = '다음 글자 →';
+      next.textContent = W ? '다음 단어 →' : '다음 글자 →';
       try { next.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
     }
     Pron.updateMicUI();
+  },
+
+  /** 🔊 단어(또는 글자) 듣기 */
+  say() {
+    const ch = Pron.target;
+    if (!ch) return;
+    Speaker.speak(Pron.word ? Pron.word.w : ch.kana);
   }
 };
 
@@ -2576,6 +2955,7 @@ window.JP = {
   buildQuestion: buildQuestion,
   kanaIndex: KANA_INDEX,
   scriptPair: SCRIPT_PAIR,
+  practiceWords: PRACTICE_WORDS,
   Store: Store,
   Speaker: Speaker,
   VoiceSet: VoiceSet,
