@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="히라가나·가타카나부터 시작하는 단계별 일본어 학습 프로그램 (1단계: 문자 학습)" />
+<title>일본어 학습 프로그램 · 1단계 문자 학습</title>
+<!--
+  ============================================================================
+  단계별 일본어 학습 및 실력 향상 프로그램
+  파일 하나로 동작하는 학습 앱 (HTML + CSS + JS)
+  ----------------------------------------------------------------------------
+  ▸ 1단계(문자 학습)가 완성되어 있고, 2~5단계는 껍데기(예정) 상태입니다.
+  ▸ 2~5단계를 붙일 때 손대는 곳
+      1) JS [SECTION 0] STAGES 배열  : ready:true 로 바꾸면 탭이 열립니다.
+      2) JS [SECTION 1] STAGE1_DATA   : 1단계 데이터(히라가나/가타카나)
+         → 2단계부터는 STAGE2_DATA 같은 형식으로 데이터를 추가하면 됩니다.
+      3) HTML 의 <section id="stage1"> 아래에 <section id="stage2"> 패널을 추가하고
+         Tabs.selectStage() 에서 화면을 바꿔 주면 됩니다.
+  ▸ 공용 기능(음성 재생, 저장소, 퀴즈 엔진, 발음 채점)은 단계와 무관하게
+    다시 쓸 수 있도록 SECTION 2~4 에 모아 두었습니다.
+  ============================================================================
+-->
+<style>
+/* ==========================================================================
+   [CSS 1] 기본 변수 · 레이아웃
+   ========================================================================== */
+:root{
+  --bg:#f4f6fb;
+  --card:#ffffff;
+  --ink:#1c2030;
+  --muted:#6b7280;
+  --line:#e6e9f2;
+
+  --brand:#4a54c8;
+  --brand-2:#7a63e8;
+  --brand-soft:#eef0ff;
+
+  --accent:#d9536f;
+  --ok:#0f9d63;
+  --ok-soft:#e8f8f0;
+  --bad:#d64545;
+  --bad-soft:#fdecec;
+
+  --radius:16px;
+  --radius-sm:12px;
+  --shadow:0 6px 22px rgba(24,32,64,.07);
+  --shadow-sm:0 3px 12px rgba(24,32,64,.06);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  line-height:1.55;
+  -webkit-text-size-adjust:100%;
+  -webkit-font-smoothing:antialiased;
+}
+/* 일본어 글자 전용 글꼴 */
+.jp{
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic","Noto Sans JP","Meiryo","Malgun Gothic",sans-serif;
+}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+button{font-family:inherit}
+h1,h2,h3{margin:0;line-height:1.3}
+
+/* ==========================================================================
+   [CSS 2] 헤더 · 단계 탭
+   ========================================================================== */
+.app-header{
+  background:linear-gradient(135deg,#3f49b8 0%,#6b5ce0 55%,#c1609b 100%);
+  color:#fff;
+  padding-bottom:4px;
+}
+.header-inner{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding-top:20px;padding-bottom:14px;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{
+  width:46px;height:46px;flex:0 0 auto;border-radius:14px;
+  background:rgba(255,255,255,.18);
+  border:1px solid rgba(255,255,255,.32);
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;font-weight:700;
+}
+.brand h1{font-size:clamp(18px,2.6vw,23px);letter-spacing:-.01em}
+.brand-sub{margin:2px 0 0;font-size:12.5px;opacity:.88}
+.header-stats{
+  display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.24);
+  border-radius:14px;padding:8px 14px;min-width:104px;text-align:right;
+}
+.hs-strong{font-size:20px;font-weight:800}
+.hs-sub{font-size:11.5px;opacity:.9}
+.stage-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;scrollbar-width:none}
+.stage-tabs::-webkit-scrollbar{display:none}
+.stage-tab{
+  flex:0 0 auto;cursor:pointer;white-space:nowrap;
+  background:rgba(255,255,255,.13);
+  color:#fff;border:1px solid rgba(255,255,255,.26);
+  border-radius:999px;padding:8px 14px;font-size:13.5px;
+  transition:background .15s,color .15s,transform .1s;
+}
+.stage-tab:hover{background:rgba(255,255,255,.24)}
+.stage-tab.is-active{background:#fff;color:#3f49b8;font-weight:800;border-color:#fff}
+.stage-tab .tag{
+  display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;
+  background:rgba(0,0,0,.16);font-size:10.5px;font-weight:700;vertical-align:1px;
+}
+.stage-tab.is-active .tag{background:#eef0ff;color:#4a54c8}
+
+/* ==========================================================================
+   [CSS 3] 공통 카드 · 버튼 · 폼
+   ========================================================================== */
+.main{padding:20px 0 48px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:18px;margin-bottom:16px;
+}
+.card-title{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.card-sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.stage-head{margin:2px 4px 14px}
+.stage-head h2{font-size:clamp(17px,2.4vw,20px)}
+.stage-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:12px;padding:11px 16px;font-size:14px;font-weight:700;
+  cursor:pointer;transition:transform .08s,box-shadow .15s,background .15s,border-color .15s;
+}
+.btn:hover{border-color:#c9cff5;box-shadow:var(--shadow-sm)}
+.btn:active{transform:translateY(1px)}
+.btn-primary{
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(74,84,200,.28);
+}
+.btn-primary:hover{box-shadow:0 8px 22px rgba(74,84,200,.34)}
+.btn-ghost{background:#f6f7fb;border-color:transparent;color:#4b5064}
+.btn-sm{padding:7px 12px;font-size:12.5px;border-radius:10px}
+.btn-danger{background:var(--bad-soft);border-color:#f3c9c9;color:#a83232}
+.btn-listen{
+  font-size:16px;padding:14px 26px;border-radius:14px;
+  background:var(--brand-soft);border-color:#d6dbfb;color:var(--brand);font-weight:800;
+}
+.row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.grow{flex:1 1 220px}
+
+.setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.field select,.field input{
+  font-family:inherit;font-size:14px;font-weight:600;color:var(--ink);
+  padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;
+  width:100%;
+}
+.field select:focus,.field input:focus{outline:2px solid #cdd3fa;outline-offset:1px;border-color:#b9c0f5}
+.pool-info{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+.pool-info strong{color:var(--brand)}
+
+.pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:800;
+  background:#f1f3f9;color:#4b5064;
+}
+.pill-brand{background:var(--brand-soft);color:var(--brand)}
+.pill-ok{background:var(--ok-soft);color:var(--ok)}
+.pill-warn{background:#fff5e2;color:#a4700a}
+
+.notice{
+  margin-top:14px;padding:12px 14px;border-radius:12px;font-size:13px;
+  background:#fff8e6;border:1px solid #f6d98a;color:#8a6100;
+}
+.notice strong{color:#6f4d00}
+.hint{margin:0;color:var(--muted);font-size:13.5px;text-align:center}
+
+/* ==========================================================================
+   [CSS 4] 1단계 메뉴(모드) 탭
+   ========================================================================== */
+.mode-tabs{
+  display:flex;gap:6px;background:#fff;border:1px solid var(--line);
+  border-radius:14px;padding:6px;margin-bottom:16px;overflow-x:auto;
+  scrollbar-width:none;box-shadow:var(--shadow-sm);
+}
+.mode-tabs::-webkit-scrollbar{display:none}
+.mode-tab{
+  flex:1 0 auto;border:0;background:transparent;color:var(--muted);
+  padding:10px 12px;border-radius:10px;font-size:13.5px;font-weight:700;
+  cursor:pointer;white-space:nowrap;transition:background .15s,color .15s;
+}
+.mode-tab:hover{color:var(--ink);background:#f6f7fb}
+.mode-tab.is-active{background:var(--brand-soft);color:var(--brand)}
+.panel{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ==========================================================================
+   [CSS 5] 문자 학습(50음도 그리드)
+   ========================================================================== */
+.learn-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;background:#f4f6fb;border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px}
+.seg-btn{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;
+  padding:8px 16px;border-radius:9px;font-size:13.5px;font-weight:800;
+  transition:background .15s,color .15s;white-space:nowrap;
+}
+.seg-btn:hover{color:var(--ink)}
+.seg-btn.is-current{background:#fff;color:var(--brand);box-shadow:0 2px 8px rgba(24,32,64,.09)}
+.seg-sm .seg-btn{padding:7px 12px;font-size:12.5px}
+.learn-note{margin:12px 0 14px;font-size:12.5px;color:var(--muted)}
+
+.kana-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.kana-card{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:76px;padding:8px 4px;
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);
+  cursor:pointer;transition:transform .08s,box-shadow .15s,border-color .15s,background .15s;
+}
+.kana-card:hover{border-color:#c9cff5;box-shadow:0 5px 16px rgba(74,84,200,.13);transform:translateY(-1px)}
+.kana-card:active{transform:translateY(0) scale(.985)}
+.kana-card.is-selected{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 6px 18px rgba(74,84,200,.18)}
+.kana-card .k{font-size:clamp(20px,5vw,27px);line-height:1.15;font-weight:600}
+.kana-card .r{font-size:clamp(10px,2.4vw,12px);color:#4b5064;font-weight:700}
+.kana-card .ro{font-size:10px;color:#a3aabf;letter-spacing:.02em}
+.kana-cell.is-empty{background:transparent;border:0;min-height:76px}
+
+.learn-info{margin-top:18px;border-top:1px dashed var(--line);padding-top:16px}
+.info-main{display:flex;gap:16px;align-items:center}
+.info-kana{
+  font-size:clamp(46px,11vw,64px);line-height:1;font-weight:600;
+  min-width:96px;text-align:center;color:var(--brand);
+  background:var(--brand-soft);border-radius:16px;padding:10px 8px;
+}
+.info-reading{font-size:19px;font-weight:800}
+.info-reading .muted{font-size:13px;font-weight:600;color:var(--muted);margin-left:4px}
+.info-tag{font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:2px}
+.info-tips{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.tip-line{font-size:13.5px;color:#3b4054;background:#f7f8fd;border-radius:11px;padding:10px 13px;border-left:3px solid #c9cff5}
+.tip-line.group{border-left-color:var(--accent)}
+.info-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* ==========================================================================
+   [CSS 6] 퀴즈
+   ========================================================================== */
+.quiz-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.quiz-top .btn{margin-left:auto}
+.q-label{font-size:13px;font-weight:700;color:var(--muted);text-align:center}
+.q-kana{
+  font-size:clamp(64px,17vw,92px);line-height:1.1;font-weight:600;
+  text-align:center;color:var(--ink);margin:6px 0 4px;
+}
+.q-kana.is-listen{color:var(--brand)}
+.quiz-prompt{text-align:center;margin-bottom:20px}
+.opt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt-btn{
+  padding:18px 12px;border:1.5px solid var(--line);background:#fff;border-radius:14px;
+  font-size:19px;font-weight:800;color:var(--ink);cursor:pointer;
+  transition:transform .08s,border-color .15s,background .15s,box-shadow .15s;
+}
+.opt-btn.jp{font-size:24px;font-weight:600}
+.opt-btn:hover:not(:disabled){border-color:#c9cff5;box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+.opt-btn.correct{background:var(--ok-soft);border-color:var(--ok);color:#0b7a49}
+.opt-btn.wrong{background:var(--bad-soft);border-color:var(--bad);color:#b03636}
+.opt-btn:disabled{cursor:default;opacity:.92}
+.opt-key{
+  display:inline-block;margin-right:6px;font-size:11px;font-weight:800;color:#fff;
+  background:#c7cbdc;border-radius:6px;padding:1px 5px;vertical-align:2px;
+}
+.feedback{margin-top:16px;padding:13px 15px;border-radius:12px;font-size:13.5px;font-weight:600}
+.feedback.is-ok{background:var(--ok-soft);color:#0b7a49;border:1px solid #bde9d3}
+.feedback.is-no{background:var(--bad-soft);color:#a83232;border:1px solid #f3c9c9}
+.feedback .fb-main{font-size:14.5px;font-weight:800;display:block;margin-bottom:3px}
+.feedback .fb-tip{font-weight:500;color:#4b5064;display:block;margin-top:6px}
+
+.summary-box{text-align:center;padding:8px 0 4px}
+.summary-score{font-size:clamp(38px,9vw,52px);font-weight:900;color:var(--brand);line-height:1.1}
+.summary-msg{margin:6px 0 0;color:var(--muted);font-size:14px}
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px}
+.summary-cell{background:#f7f8fd;border-radius:12px;padding:12px 8px}
+.summary-cell b{display:block;font-size:20px;font-weight:900}
+.summary-cell span{font-size:11.5px;color:var(--muted);font-weight:700}
+
+/* ==========================================================================
+   [CSS 7] 발음 연습
+   ========================================================================== */
+.pron-card{text-align:center}
+.num-line{display:flex;justify-content:center;margin-bottom:8px}
+.pron-reading{margin-top:4px;font-size:15px;font-weight:800;color:var(--muted)}
+.mic-area{margin:22px 0 6px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.mic-btn{
+  width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  font-size:32px;line-height:1;
+  box-shadow:0 10px 24px rgba(74,84,200,.32);
+  transition:transform .1s,box-shadow .2s;
+}
+.mic-btn:hover{transform:translateY(-1px)}
+.mic-btn:active{transform:scale(.97)}
+.mic-btn.listening{
+  background:linear-gradient(135deg,#d9536f,#e8735f);
+  animation:pulse 1.15s infinite;
+}
+@keyframes pulse{
+  0%,100%{box-shadow:0 10px 24px rgba(217,83,111,.35);transform:scale(1)}
+  50%{box-shadow:0 14px 30px rgba(217,83,111,.5);transform:scale(1.05)}
+}
+.mic-label{font-size:12.5px;color:var(--muted);font-weight:700}
+.text-row{display:flex;gap:8px;align-items:flex-end;margin-top:16px;text-align:left}
+.text-row .field{flex:1 1 auto;min-width:0}
+.text-row .btn{flex:0 0 auto;height:42px}
+.pron-extra{margin-top:6px}
+
+/* ==========================================================================
+   [CSS 8] 오답 복습
+   ========================================================================== */
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.review-chip{
+  display:inline-flex;align-items:center;
+  background:#f7f8fd;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+}
+.review-chip .rc-kana{
+  display:flex;align-items:baseline;gap:6px;
+  border:0;background:transparent;cursor:pointer;padding:8px 4px 8px 12px;
+}
+.review-chip .rc-kana .kc{font-size:20px;font-weight:600}
+.review-chip .rc-kana .kr{font-size:12px;color:var(--muted);font-weight:700}
+.review-chip .rc-del{
+  border:0;background:transparent;cursor:pointer;color:#b7bccd;
+  padding:8px 11px 8px 6px;font-size:15px;line-height:1;
+}
+.review-chip .rc-del:hover{color:var(--bad)}
+.empty-box{text-align:center;padding:26px 10px;color:var(--muted);font-size:14px}
+.empty-box .big{font-size:30px;display:block;margin-bottom:8px}
+
+/* ==========================================================================
+   [CSS 9] 진도
+   ========================================================================== */
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat-card{background:#f7f8fd;border-radius:14px;padding:14px 12px;text-align:center}
+.stat-card b{display:block;font-size:24px;font-weight:900;line-height:1.2}
+.stat-card span{font-size:11.5px;color:var(--muted);font-weight:700}
+.stat-card.brand b{color:var(--brand)}
+.stat-card.ok b{color:var(--ok)}
+.stat-card.bad b{color:var(--bad)}
+.goal{margin-top:18px;background:#f7f8fd;border-radius:14px;padding:14px}
+.goal-top{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:#4b5064;margin-bottom:8px}
+.bar{height:10px;border-radius:999px;background:#e6e9f2;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand-2));transition:width .35s}
+.goal-note{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.weak-list{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.weak-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 12px}
+.weak-row .wk{font-size:22px;font-weight:600;min-width:34px}
+.weak-row .wr{font-size:13px;font-weight:700}
+.weak-row .wc{margin-left:auto;font-size:12px;font-weight:800;color:var(--bad)}
+.section-title{font-size:14px;font-weight:800;margin:22px 0 0}
+
+/* ==========================================================================
+   [CSS 10] 예정 단계 · 푸터 · 반응형
+   ========================================================================== */
+.placeholder{text-align:center;padding:34px 20px}
+.ph-emoji{font-size:40px;line-height:1;margin-bottom:10px}
+.placeholder h2{font-size:19px}
+.placeholder p{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.plan-list{display:inline-block;text-align:left;margin:18px 0 0;padding:0;list-style:none;font-size:13.5px;color:#3b4054}
+.plan-list li{padding:5px 0 5px 20px;position:relative}
+.plan-list li::before{content:"·";position:absolute;left:6px;color:var(--brand);font-weight:900}
+.footer{padding:0 0 36px;color:#9aa1b4;font-size:11.5px;text-align:center}
+.footer p{margin:4px 0}
+
+@media (max-width:720px){
+  .setup-grid{grid-template-columns:1fr 1fr}
+  .setup-grid > .field:last-child{grid-column:1 / -1}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  .card{padding:14px;border-radius:14px}
+  .learn-controls{flex-direction:column;align-items:stretch}
+  .seg{justify-content:space-between}
+  .seg-btn{flex:1;padding:8px 6px;font-size:12.5px}
+  .kana-grid{gap:6px}
+  .kana-card{min-height:66px;border-radius:10px}
+  .kana-cell.is-empty{min-height:66px}
+  .kana-card .ro{display:none}
+  .opt-grid{grid-template-columns:1fr}
+  .opt-btn{padding:15px 12px}
+  .header-stats{padding:6px 12px;min-width:0}
+  .hs-strong{font-size:17px}
+  .info-main{gap:12px}
+  .info-kana{min-width:76px;font-size:44px}
+  .summary-grid{gap:8px}
+  .text-row{flex-wrap:wrap}
+  .text-row .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+
+<!-- ==========================================================================
+     [HTML 1] 헤더 · 단계 네비게이션
+     ========================================================================== -->
+<header class="app-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <div class="brand-mark jp" aria-hidden="true">あ</div>
+      <div>
+        <h1>일본어 학습 프로그램</h1>
+        <p class="brand-sub">단계별 일본어 학습 및 실력 향상 프로그램</p>
+      </div>
+    </div>
+    <div class="header-stats" id="headerStats">
+      <span class="hs-sub">아직 기록 없음</span>
+    </div>
+  </div>
+  <div class="wrap">
+    <nav class="stage-tabs" id="stageTabs" role="tablist" aria-label="학습 단계"></nav>
+  </div>
+</header>
+
+<main class="wrap main">
+
+  <!-- ========================================================================
+       [HTML 2] 1단계 : 문자 학습
+       ======================================================================== -->
+  <section id="stage1">
+
+    <div class="stage-head">
+      <h2>1단계 · 일본어 문자 학습</h2>
+      <p>히라가나와 가타카나, 탁음·반탁음까지 — 보고, 듣고, 직접 말해 보세요.</p>
+    </div>
+
+    <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="1단계 학습 메뉴">
+      <button class="mode-tab is-active" role="tab" data-mode="learn" aria-selected="true">📖 문자 학습</button>
+      <button class="mode-tab" role="tab" data-mode="quiz" aria-selected="false">❓ 퀴즈</button>
+      <button class="mode-tab" role="tab" data-mode="pron" aria-selected="false">🎤 발음 연습</button>
+      <button class="mode-tab" role="tab" data-mode="review" aria-selected="false">🔁 오답 복습</button>
+      <button class="mode-tab" role="tab" data-mode="progress" aria-selected="false">📊 진도</button>
+    </nav>
+
+    <!-- ---------------- 2-1. 문자 학습 ---------------- -->
+    <section class="panel" id="panel-learn" role="tabpanel" aria-label="문자 학습">
+      <div class="card">
+        <div class="learn-controls">
+          <div class="seg" id="scriptSeg" role="group" aria-label="문자 종류">
+            <button class="seg-btn is-current" type="button" data-script="hiragana">히라가나</button>
+            <button class="seg-btn" type="button" data-script="katakana">가타카나</button>
+          </div>
+          <div class="seg seg-sm" id="groupSeg" role="group" aria-label="소리 구분">
+            <button class="seg-btn is-current" type="button" data-group="seion">청음</button>
+            <button class="seg-btn" type="button" data-group="dakuon">탁음</button>
+            <button class="seg-btn" type="button" data-group="handakuon">반탁음</button>
+          </div>
+        </div>
+        <p class="learn-note" id="learnNote"></p>
+        <div class="kana-grid" id="kanaGrid"></div>
+
+        <div class="learn-info">
+          <p class="hint" id="learnHint">👆 글자를 눌러 발음을 듣고 설명을 확인해 보세요.</p>
+          <div id="learnInfo" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- 2-2. 퀴즈 ---------------- -->
+    <section class="panel" id="panel-quiz" role="tabpanel" aria-label="퀴즈" hidden>
+
+      <!-- 퀴즈 설정 -->
+      <div class="card" id="quizSetup">
+        <h2 class="card-title">퀴즈 설정</h2>
+        <p class="card-sub">범위를 고르면 10문제가 이어서 나와요. 정답은 진도에 자동으로 저장됩니다.</p>
+        <div class="setup-grid">
+          <label class="field">문자 범위
+            <select id="qScript">
+              <option value="all">전체 (히라가나+가타카나)</option>
+              <option value="hiragana">히라가나</option>
+              <option value="katakana">가타카나</option>
+            </select>
+          </label>
+          <label class="field">소리 구분
+            <select id="qType">
+              <option value="all">전체 (청음+탁음·반탁음)</option>
+              <option value="seion">청음</option>
+              <option value="dakuall">탁음·반탁음</option>
+              <option value="dakuon">탁음만</option>
+              <option value="handakuon">반탁음만</option>
+            </select>
+          </label>
+          <label class="field">문제 유형
+            <select id="qMode">
+              <option value="mix">섞어서 (추천)</option>
+              <option value="char2ko">글자 → 발음 고르기</option>
+              <option value="ko2char">발음 듣고 → 글자 고르기</option>
+            </select>
+          </label>
+        </div>
+        <p class="pool-info" id="qPoolInfo"></p>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="qStart" type="button">퀴즈 시작 (10문제)</button>
+        </div>
+      </div>
+
+      <!-- 퀴즈 진행 -->
+      <div class="card" id="quizStage" hidden>
+        <div class="quiz-top">
+          <span class="pill" id="quizCounter">1 / 10</span>
+          <span class="pill pill-ok" id="quizScore">정답 0</span>
+          <span class="pill pill-warn" id="quizStreak" hidden>🔥 연속 0</span>
+          <span class="pill pill-brand" id="quizTag">퀴즈</span>
+          <button class="btn btn-ghost btn-sm" id="quizQuit" type="button">그만두기</button>
+        </div>
+        <div id="quizBody"></div>
+        <div class="feedback" id="quizFeedback" hidden aria-live="polite"></div>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="quizNext" type="button" hidden>다음 문제 →</button>
+        </div>
+      </div>
+
+      <!-- 퀴즈 결과 -->
+      <div class="card" id="quizSummary" hidden></div>
+    </section>
+
+    <!-- ---------------- 2-3. 발음 연습 ---------------- -->
+    <section class="panel" id="panel-pron" role="tabpanel" aria-label="발음 연습" hidden>
+
+      <div class="card" id="pronSetup">
+        <h2 class="card-title">발음 연습</h2>
+        <p class="card-sub">글자를 보고 한국어 발음을 소리 내어 말해 보세요. 마이크를 못 쓰는 상황이면 아래 칸에 발음을 적으면 됩니다.</p>
+        <div class="setup-grid">
+          <label class="field">문자 범위
+            <select id="pScript">
+              <option value="all">전체 (히라가나+가타카나)</option>
+              <option value="hiragana">히라가나</option>
+              <option value="katakana">가타카나</option>
+            </select>
+          </label>
+          <label class="field">소리 구분
+            <select id="pType">
+              <option value="all">전체 (청음+탁음·반탁음)</option>
+              <option value="seion">청음</option>
+              <option value="dakuall">탁음·반탁음</option>
+              <option value="dakuon">탁음만</option>
+              <option value="handakuon">반탁음만</option>
+            </select>
+          </label>
+        </div>
+        <p class="pool-info" id="pPoolInfo"></p>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="pronStart" type="button">발음 연습 시작</button>
+        </div>
+      </div>
+
+      <div class="card pron-card" id="pronGame" hidden>
+        <div class="num-line"><span class="pill" id="pronCounter">1번째 글자</span></div>
+        <div class="quiz-prompt">
+          <div class="q-label">이 글자를 읽어 보세요</div>
+          <div class="q-kana jp" id="pronKana">あ</div>
+          <div class="pron-reading" id="pronReading" hidden></div>
+        </div>
+
+        <div class="mic-area">
+          <button class="mic-btn" id="pronMicBtn" type="button" aria-label="마이크로 발음하기">🎤</button>
+          <div class="mic-label" id="pronMicLabel">눌러서 발음하기</div>
+        </div>
+
+        <div class="notice" id="pronNotice" hidden></div>
+
+        <div class="text-row">
+          <label class="field">또는 한국어 발음으로 입력 (예: 카, 가, 츠, 즈)
+            <input id="pronInput" type="text" lang="ko" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="카" />
+          </label>
+          <button class="btn btn-primary" id="pronSubmit" type="button">확인</button>
+        </div>
+
+        <div class="feedback" id="pronFeedback" hidden aria-live="polite"></div>
+
+        <div class="row-actions" style="justify-content:center">
+          <button class="btn btn-ghost" id="pronSkip" type="button">다른 글자</button>
+          <button class="btn btn-primary" id="pronNext" type="button" hidden>다음 글자 →</button>
+          <button class="btn btn-ghost" id="pronStop" type="button">연습 끝내기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- 2-4. 오답 복습 ---------------- -->
+    <section class="panel" id="panel-review" role="tabpanel" aria-label="오답 복습" hidden>
+      <div class="card">
+        <div class="review-head">
+          <div>
+            <h2 class="card-title">오답 복습</h2>
+            <p class="card-sub">퀴즈·발음 연습에서 틀린 글자만 모았어요. 복습에서 맞히면 목록에서 사라집니다.</p>
+          </div>
+          <span class="pill pill-warn" id="reviewCount">0자</span>
+        </div>
+        <div id="reviewList" class="review-list"></div>
+        <div id="reviewEmpty"></div>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="reviewStart" type="button" hidden>오답만 다시 풀기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------- 2-5. 진도 ---------------- -->
+    <section class="panel" id="panel-progress" role="tabpanel" aria-label="진도" hidden>
+      <div class="card">
+        <h2 class="card-title">학습 진도</h2>
+        <p class="card-sub">점수와 푼 문제 수, 오답은 이 브라우저에 저장돼요(앱을 껐다 켜도 유지).</p>
+
+        <div class="stat-grid" style="margin-top:16px">
+          <div class="stat-card brand"><b id="statAttempts">0</b><span>푼 문제</span></div>
+          <div class="stat-card ok"><b id="statCorrect">0</b><span>맞힌 문제</span></div>
+          <div class="stat-card brand"><b id="statAcc">0%</b><span>정답률</span></div>
+          <div class="stat-card bad"><b id="statWrong">0</b><span>오답 글자</span></div>
+        </div>
+
+        <div class="goal">
+          <div class="goal-top"><span>1단계 목표 : 20문제 이상 · 정답률 80%</span><span id="goalPct">0%</span></div>
+          <div class="bar"><div class="bar-fill" id="goalBar" style="width:0%"></div></div>
+          <p class="goal-note" id="goalNote"></p>
+        </div>
+
+        <h3 class="section-title">많이 틀린 글자</h3>
+        <div id="weakList" class="weak-list"></div>
+
+        <h3 class="section-title">기록 관리</h3>
+        <p class="card-sub">기록을 지우면 점수·오답·설정이 모두 처음 상태로 돌아갑니다.</p>
+        <div class="row-actions">
+          <button class="btn btn-danger" id="resetBtn" type="button">기록 초기화</button>
+        </div>
+      </div>
+    </section>
+
+  </section>
+
+  <!-- ========================================================================
+       [HTML 3] 2~5단계 자리 (다음 단계에서 채웁니다)
+       ======================================================================== -->
+  <section id="stagePlaceholder" hidden></section>
+
+</main>
+
+<footer class="footer wrap">
+  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.0 (1단계)</p>
+  <p>마이크 발음 인식은 <b>localhost</b> 또는 <b>https</b> 주소로 열 때 동작합니다. 파일을 그냥 더블클릭(file://)하면 텍스트 입력 모드로 진행돼요.</p>
+</footer>
+
+<script>
+/* ============================================================================
+ *  [SECTION 0] 단계 정의
+ *  ----------------------------------------------------------------------------
+ *  2~5단계를 열 때 : ready 를 true 로 바꾸고, Tabs.selectStage 안에 화면을 연결.
+ *  plan 은 아직 없는 단계의 안내 문구로 쓰입니다.
+ * ========================================================================== */
+const STAGES = [
+  {
+    id: 1, no: '1단계', name: '문자', ready: true, built: true,
+    desc: '히라가나 · 가타카나',
+    plan: ['히라가나·가타카나 기본 문자', '탁음 · 반탁음', '문자별 발음과 읽는 방법', '문자·발음 퀴즈']
+  },
+  {
+    id: 2, no: '2단계', name: '단어', ready: false, built: false,
+    desc: '기초 생활 단어',
+    plan: ['기초 생활 일본어 단어', '주제별 단어 분류와 암기', '단어의 뜻과 발음 확인', '단어-뜻 연결 퀴즈와 복습']
+  },
+  {
+    id: 3, no: '3단계', name: '한자', ready: false, built: false,
+    desc: '음독 · 훈독',
+    plan: ['난이도별 기초 한자', '한자의 뜻과 읽는 방법', '음독 · 훈독 구분', '한자 읽기·뜻 퀴즈, 쓰기 연습']
+  },
+  {
+    id: 4, no: '4단계', name: '문장·문법', ready: false, built: false,
+    desc: '문장 해석',
+    plan: ['기초 문법과 문장 구조', '짧은 문장 읽기', '문장별 의미와 표현', '일본어 → 한국어 해석 연습']
+  },
+  {
+    id: 5, no: '5단계', name: '실전', ready: false, built: false,
+    desc: '종합 테스트',
+    plan: ['난이도별 문장 제공', '문장 직접 읽고 발음하기', '직접 해석하기', '객관식·주관식 종합 테스트']
+  }
+];
+
+/* ============================================================================
+ *  [SECTION 1] 1단계 데이터 (STAGE1_DATA)
+ *  ----------------------------------------------------------------------------
+ *  각 글자 = { kana, romaji, ko:[허용 발음], r:행, c:열, tip?:설명, rAlt?:[로마자 허용] }
+ *  r/c 는 50음도 배치(0부터). 빈 칸은 자동으로 채워집니다.
+ *  그룹 키 : seion(청음) / dakuon(탁음) / handakuon(반탁음)
+ * ========================================================================== */
+const STAGE1_DATA = {
+  version: '1.0.0',
+
+  groupInfo: {
+    seion: {
+      label: '청음',
+      tip: '청음은 기본이 되는 글자예요. か·た행은 단어 가운데에서 "가·다"처럼 부드럽게 들리기도 합니다.'
+    },
+    dakuon: {
+      label: '탁음',
+      tip: '탁음은 오른쪽 위에 탁점(゛)을 붙인 글자예요. か→が, さ→ざ처럼 목이 울리는 소리(가·자·다·바)가 됩니다.'
+    },
+    handakuon: {
+      label: '반탁음',
+      tip: '반탁음은 は행에만 붙는 동그라미(゜)예요. は→ぱ처럼 "ㅍ" 소리가 나고, ぱ·ぴ·ぷ·ぺ·ぽ 5개뿐입니다.'
+    }
+  },
+
+  scripts: {
+    hiragana: {
+      label: '히라가나',
+      note: '히라가나 — 일본어의 기본 문자예요. 조사(は·を)와 어미처럼 기본이 되는 말에 씁니다.',
+      groups: {
+        seion: [
+          { kana:'あ', romaji:'a',   ko:['아'], r:0, c:0 },
+          { kana:'い', romaji:'i',   ko:['이'], r:0, c:1 },
+          { kana:'う', romaji:'u',   ko:['우'], r:0, c:2 },
+          { kana:'え', romaji:'e',   ko:['에'], r:0, c:3 },
+          { kana:'お', romaji:'o',   ko:['오'], r:0, c:4 },
+
+          { kana:'か', romaji:'ka',  ko:['카','가'], r:1, c:0 },
+          { kana:'き', romaji:'ki',  ko:['키','기'], r:1, c:1 },
+          { kana:'く', romaji:'ku',  ko:['쿠','구'], r:1, c:2 },
+          { kana:'け', romaji:'ke',  ko:['케','게'], r:1, c:3 },
+          { kana:'こ', romaji:'ko',  ko:['코','고'], r:1, c:4 },
+
+          { kana:'さ', romaji:'sa',  ko:['사'], r:2, c:0 },
+          { kana:'し', romaji:'shi', ko:['시'], r:2, c:1, rAlt:['si'],
+            tip:'한국어 "시"와 비슷하지만 혀를 조금 더 앞에 두고 "shi"로 발음해요.' },
+          { kana:'す', romaji:'su',  ko:['스'], r:2, c:2 },
+          { kana:'せ', romaji:'se',  ko:['세'], r:2, c:3 },
+          { kana:'そ', romaji:'so',  ko:['소'], r:2, c:4 },
+
+          { kana:'た', romaji:'ta',  ko:['타','다'], r:3, c:0 },
+          { kana:'ち', romaji:'chi', ko:['치'], r:3, c:1, rAlt:['ti'],
+            tip:'"치"에 가까운 "chi"예요. "ti"가 아니에요.' },
+          { kana:'つ', romaji:'tsu', ko:['츠','쓰'], r:3, c:2, rAlt:['tu'],
+            tip:'"츠"와 "쓰" 사이 소리예요. "tsu" — 혀끝을 윗잇몸에 붙였다 떼며 내요.' },
+          { kana:'て', romaji:'te',  ko:['테','데'], r:3, c:3 },
+          { kana:'と', romaji:'to',  ko:['토','도'], r:3, c:4 },
+
+          { kana:'な', romaji:'na',  ko:['나'], r:4, c:0 },
+          { kana:'に', romaji:'ni',  ko:['니'], r:4, c:1 },
+          { kana:'ぬ', romaji:'nu',  ko:['누'], r:4, c:2 },
+          { kana:'ね', romaji:'ne',  ko:['네'], r:4, c:3 },
+          { kana:'の', romaji:'no',  ko:['노'], r:4, c:4 },
+
+          { kana:'は', romaji:'ha',  ko:['하'], r:5, c:0,
+            tip:'조사로 쓰일 때는 "와"로 읽어요. (わたしは → 와타시와)' },
+          { kana:'ひ', romaji:'hi',  ko:['히'], r:5, c:1 },
+          { kana:'ふ', romaji:'fu',  ko:['후','푸'], r:5, c:2, rAlt:['hu'],
+            tip:'"후"와 "푸" 사이 소리예요. 윗니와 아랫입술을 살짝 붙여 바람을 내보내요.' },
+          { kana:'へ', romaji:'he',  ko:['헤'], r:5, c:3 },
+          { kana:'ほ', romaji:'ho',  ko:['호'], r:5, c:4 },
+
+          { kana:'ま', romaji:'ma',  ko:['마'], r:6, c:0 },
+          { kana:'み', romaji:'mi',  ko:['미'], r:6, c:1 },
+          { kana:'む', romaji:'mu',  ko:['무'], r:6, c:2 },
+          { kana:'め', romaji:'me',  ko:['메'], r:6, c:3 },
+          { kana:'も', romaji:'mo',  ko:['모'], r:6, c:4 },
+
+          { kana:'や', romaji:'ya',  ko:['야'], r:7, c:0 },
+          { kana:'ゆ', romaji:'yu',  ko:['유'], r:7, c:2 },
+          { kana:'よ', romaji:'yo',  ko:['요'], r:7, c:4 },
+
+          { kana:'ら', romaji:'ra',  ko:['라'], r:8, c:0 },
+          { kana:'り', romaji:'ri',  ko:['리'], r:8, c:1 },
+          { kana:'る', romaji:'ru',  ko:['루'], r:8, c:2 },
+          { kana:'れ', romaji:'re',  ko:['레'], r:8, c:3 },
+          { kana:'ろ', romaji:'ro',  ko:['로'], r:8, c:4 },
+
+          { kana:'わ', romaji:'wa',  ko:['와'], r:9, c:0 },
+          { kana:'を', romaji:'wo',  ko:['오','워'], r:9, c:4, rAlt:['o'],
+            tip:'요즘은 "오"로 읽어요. 목적어를 나타내는 조사로 씁니다.' },
+
+          { kana:'ん', romaji:'n',   ko:['응'], r:10, c:0, rAlt:['nn'],
+            tip:'받침처럼 소리 나요. 뒤에 오는 글자에 따라 "ㄴ·ㅇ·ㅁ"처럼 들립니다.' }
+        ],
+        dakuon: [
+          { kana:'が', romaji:'ga', ko:['가'], r:0, c:0 },
+          { kana:'ぎ', romaji:'gi', ko:['기'], r:0, c:1 },
+          { kana:'ぐ', romaji:'gu', ko:['구'], r:0, c:2 },
+          { kana:'げ', romaji:'ge', ko:['게'], r:0, c:3 },
+          { kana:'ご', romaji:'go', ko:['고'], r:0, c:4 },
+
+          { kana:'ざ', romaji:'za', ko:['자'], r:1, c:0 },
+          { kana:'じ', romaji:'ji', ko:['지'], r:1, c:1, rAlt:['zi'],
+            tip:'"지" 소리예요. ぢ와 발음이 거의 같습니다.' },
+          { kana:'ず', romaji:'zu', ko:['즈'], r:1, c:2 },
+          { kana:'ぜ', romaji:'ze', ko:['제'], r:1, c:3 },
+          { kana:'ぞ', romaji:'zo', ko:['조'], r:1, c:4 },
+
+          { kana:'だ', romaji:'da', ko:['다'], r:2, c:0 },
+          { kana:'ぢ', romaji:'ji', ko:['지'], r:2, c:1, rAlt:['zi','di'],
+            tip:'발음은 "지"로 じ와 같아요. 요즘은 거의 쓰이지 않습니다.' },
+          { kana:'づ', romaji:'zu', ko:['즈'], r:2, c:2, rAlt:['du'],
+            tip:'발음은 "즈"로 ず와 같아요. (つづく → 츠즈쿠)' },
+          { kana:'で', romaji:'de', ko:['데'], r:2, c:3 },
+          { kana:'ど', romaji:'do', ko:['도'], r:2, c:4 },
+
+          { kana:'ば', romaji:'ba', ko:['바'], r:3, c:0 },
+          { kana:'び', romaji:'bi', ko:['비'], r:3, c:1 },
+          { kana:'ぶ', romaji:'bu', ko:['부'], r:3, c:2 },
+          { kana:'べ', romaji:'be', ko:['베'], r:3, c:3 },
+          { kana:'ぼ', romaji:'bo', ko:['보'], r:3, c:4 }
+        ],
+        handakuon: [
+          { kana:'ぱ', romaji:'pa', ko:['파'], r:0, c:0 },
+          { kana:'ぴ', romaji:'pi', ko:['피'], r:0, c:1 },
+          { kana:'ぷ', romaji:'pu', ko:['푸'], r:0, c:2 },
+          { kana:'ぺ', romaji:'pe', ko:['페'], r:0, c:3 },
+          { kana:'ぽ', romaji:'po', ko:['포'], r:0, c:4 }
+        ]
+      }
+    },
+
+    katakana: {
+      label: '가타카나',
+      note: '가타카나 — 외래어·의성어·강조할 때 주로 씁니다. 히라가나와 짝을 이루는 글자가 있어요.',
+      groups: {
+        seion: [
+          { kana:'ア', romaji:'a',   ko:['아'], r:0, c:0 },
+          { kana:'イ', romaji:'i',   ko:['이'], r:0, c:1 },
+          { kana:'ウ', romaji:'u',   ko:['우'], r:0, c:2 },
+          { kana:'エ', romaji:'e',   ko:['에'], r:0, c:3 },
+          { kana:'オ', romaji:'o',   ko:['오'], r:0, c:4 },
+
+          { kana:'カ', romaji:'ka',  ko:['카','가'], r:1, c:0 },
+          { kana:'キ', romaji:'ki',  ko:['키','기'], r:1, c:1 },
+          { kana:'ク', romaji:'ku',  ko:['쿠','구'], r:1, c:2 },
+          { kana:'ケ', romaji:'ke',  ko:['케','게'], r:1, c:3 },
+          { kana:'コ', romaji:'ko',  ko:['코','고'], r:1, c:4 },
+
+          { kana:'サ', romaji:'sa',  ko:['사'], r:2, c:0 },
+          { kana:'シ', romaji:'shi', ko:['시'], r:2, c:1, rAlt:['si'],
+            tip:'シ는 짧은 획 두 개가 위에서 아래로 내려와요. ツ와 헷갈리지 않게 주의!' },
+          { kana:'ス', romaji:'su',  ko:['스'], r:2, c:2 },
+          { kana:'セ', romaji:'se',  ko:['세'], r:2, c:3 },
+          { kana:'ソ', romaji:'so',  ko:['소'], r:2, c:4,
+            tip:'ソ는 위에서 아래로 긴 획 하나 + 짧은 획. ン과 비교해 보세요.' },
+
+          { kana:'タ', romaji:'ta',  ko:['타','다'], r:3, c:0 },
+          { kana:'チ', romaji:'chi', ko:['치'], r:3, c:1, rAlt:['ti'] },
+          { kana:'ツ', romaji:'tsu', ko:['츠','쓰'], r:3, c:2, rAlt:['tu'],
+            tip:'ツ는 짧은 획 두 개가 왼쪽에서 오른쪽으로 가요. シ와 반대예요.' },
+          { kana:'テ', romaji:'te',  ko:['테','데'], r:3, c:3 },
+          { kana:'ト', romaji:'to',  ko:['토','도'], r:3, c:4 },
+
+          { kana:'ナ', romaji:'na',  ko:['나'], r:4, c:0 },
+          { kana:'ニ', romaji:'ni',  ko:['니'], r:4, c:1 },
+          { kana:'ヌ', romaji:'nu',  ko:['누'], r:4, c:2 },
+          { kana:'ネ', romaji:'ne',  ko:['네'], r:4, c:3 },
+          { kana:'ノ', romaji:'no',  ko:['노'], r:4, c:4 },
+
+          { kana:'ハ', romaji:'ha',  ko:['하'], r:5, c:0 },
+          { kana:'ヒ', romaji:'hi',  ko:['히'], r:5, c:1 },
+          { kana:'フ', romaji:'fu',  ko:['후','푸'], r:5, c:2, rAlt:['hu'] },
+          { kana:'ヘ', romaji:'he',  ko:['헤'], r:5, c:3 },
+          { kana:'ホ', romaji:'ho',  ko:['호'], r:5, c:4 },
+
+          { kana:'マ', romaji:'ma',  ko:['마'], r:6, c:0 },
+          { kana:'ミ', romaji:'mi',  ko:['미'], r:6, c:1 },
+          { kana:'ム', romaji:'mu',  ko:['무'], r:6, c:2 },
+          { kana:'メ', romaji:'me',  ko:['메'], r:6, c:3 },
+          { kana:'モ', romaji:'mo',  ko:['모'], r:6, c:4 },
+
+          { kana:'ヤ', romaji:'ya',  ko:['야'], r:7, c:0 },
+          { kana:'ユ', romaji:'yu',  ko:['유'], r:7, c:2 },
+          { kana:'ヨ', romaji:'yo',  ko:['요'], r:7, c:4 },
+
+          { kana:'ラ', romaji:'ra',  ko:['라'], r:8, c:0 },
+          { kana:'リ', romaji:'ri',  ko:['리'], r:8, c:1 },
+          { kana:'ル', romaji:'ru',  ko:['루'], r:8, c:2 },
+          { kana:'レ', romaji:'re',  ko:['레'], r:8, c:3 },
+          { kana:'ロ', romaji:'ro',  ko:['로'], r:8, c:4 },
+
+          { kana:'ワ', romaji:'wa',  ko:['와'], r:9, c:0 },
+          { kana:'ヲ', romaji:'wo',  ko:['오','워'], r:9, c:4, rAlt:['o'] },
+
+          { kana:'ン', romaji:'n',   ko:['응'], r:10, c:0, rAlt:['nn'],
+            tip:'ン은 아래에서 위로 짧게 올라가는 획이에요. ソ와 모양을 비교해 보세요.' }
+        ],
+        dakuon: [
+          { kana:'ガ', romaji:'ga', ko:['가'], r:0, c:0 },
+          { kana:'ギ', romaji:'gi', ko:['기'], r:0, c:1 },
+          { kana:'グ', romaji:'gu', ko:['구'], r:0, c:2 },
+          { kana:'ゲ', romaji:'ge', ko:['게'], r:0, c:3 },
+          { kana:'ゴ', romaji:'go', ko:['고'], r:0, c:4 },
+
+          { kana:'ザ', romaji:'za', ko:['자'], r:1, c:0 },
+          { kana:'ジ', romaji:'ji', ko:['지'], r:1, c:1, rAlt:['zi'] },
+          { kana:'ズ', romaji:'zu', ko:['즈'], r:1, c:2 },
+          { kana:'ゼ', romaji:'ze', ko:['제'], r:1, c:3 },
+          { kana:'ゾ', romaji:'zo', ko:['조'], r:1, c:4 },
+
+          { kana:'ダ', romaji:'da', ko:['다'], r:2, c:0 },
+          { kana:'ヂ', romaji:'ji', ko:['지'], r:2, c:1, rAlt:['zi','di'] },
+          { kana:'ヅ', romaji:'zu', ko:['즈'], r:2, c:2, rAlt:['du'] },
+          { kana:'デ', romaji:'de', ko:['데'], r:2, c:3 },
+          { kana:'ド', romaji:'do', ko:['도'], r:2, c:4 },
+
+          { kana:'バ', romaji:'ba', ko:['바'], r:3, c:0 },
+          { kana:'ビ', romaji:'bi', ko:['비'], r:3, c:1 },
+          { kana:'ブ', romaji:'bu', ko:['부'], r:3, c:2 },
+          { kana:'ベ', romaji:'be', ko:['베'], r:3, c:3 },
+          { kana:'ボ', romaji:'bo', ko:['보'], r:3, c:4 }
+        ],
+        handakuon: [
+          { kana:'パ', romaji:'pa', ko:['파'], r:0, c:0 },
+          { kana:'ピ', romaji:'pi', ko:['피'], r:0, c:1 },
+          { kana:'プ', romaji:'pu', ko:['푸'], r:0, c:2 },
+          { kana:'ペ', romaji:'pe', ko:['페'], r:0, c:3 },
+          { kana:'ポ', romaji:'po', ko:['포'], r:0, c:4 }
+        ]
+      }
+    }
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 2] 공용 유틸
+ * ========================================================================== */
+const $  = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function pct(correct, total) { return total ? Math.round((correct / total) * 100) : 0; }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+/* 글자 데이터 접근 ------------------------------------------------------- */
+function groupChars(scriptKey, groupKey) {
+  return STAGE1_DATA.scripts[scriptKey].groups[groupKey].map(c =>
+    Object.assign({ script: scriptKey, group: groupKey }, c)
+  );
+}
+/** 범위 선택값으로 글자 목록 만들기 (퀴즈·발음 연습 공용) */
+function collectChars(scriptSel, typeSel) {
+  const scripts = scriptSel === 'all' ? ['hiragana', 'katakana'] : [scriptSel];
+  const groups  = typeSel === 'all'    ? ['seion', 'dakuon', 'handakuon']
+                : typeSel === 'dakuall' ? ['dakuon', 'handakuon']
+                : [typeSel];
+  const out = [];
+  scripts.forEach(s => groups.forEach(g => groupChars(s, g).forEach(c => out.push(c))));
+  return out;
+}
+function rangeLabel(scriptSel, typeSel) {
+  const s = scriptSel === 'all' ? '히라가나+가타카나'
+          : STAGE1_DATA.scripts[scriptSel].label;
+  const t = typeSel === 'all' ? '청음+탁음·반탁음'
+          : typeSel === 'dakuall' ? '탁음·반탁음'
+          : STAGE1_DATA.groupInfo[typeSel].label;
+  return s + ' · ' + t;
+}
+
+/* 글자 인덱스 · 히라가나↔가타카나 짝 ------------------------------------ */
+const KANA_INDEX = {};   // kana -> 글자 객체
+const SCRIPT_PAIR = {};  // 'あ' -> 'ア', 'ア' -> 'あ'
+(function buildKanaIndexes() {
+  const groups = ['seion', 'dakuon', 'handakuon'];
+  ['hiragana', 'katakana'].forEach(script => {
+    groups.forEach(g => groupChars(script, g).forEach(c => { KANA_INDEX[c.kana] = c; }));
+  });
+  groups.forEach(g => {
+    const hira = STAGE1_DATA.scripts.hiragana.groups[g];
+    const kata = STAGE1_DATA.scripts.katakana.groups[g];
+    hira.forEach(h => {
+      const k = kata.find(x => x.r === h.r && x.c === h.c);
+      if (k) { SCRIPT_PAIR[h.kana] = k.kana; SCRIPT_PAIR[k.kana] = h.kana; }
+    });
+  });
+})();
+
+/* ============================================================================
+ *  [SECTION 3] 저장소 (localStorage)
+ *  ----------------------------------------------------------------------------
+ *  저장 항목 : stats(푼 문제/맞힌 문제), byChar(글자별), wrong(오답 목록),
+ *              streak/bestStreak, settings(마지막 선택)
+ * ========================================================================== */
+const Store = (function () {
+  const KEY = 'jpStudy.v1';
+
+  const DEFAULTS = {
+    stats: { attempts: 0, correct: 0 },
+    byChar: {},
+    wrong: [],
+    streak: 0,
+    bestStreak: 0,
+    settings: {
+      script: 'hiragana', group: 'seion',
+      quizScript: 'all', quizType: 'all', quizMode: 'mix',
+      pronScript: 'all', pronType: 'all'
+    }
+  };
+
+  let data = clone(DEFAULTS);
+  const listeners = [];
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function emit() { listeners.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } }); }
+
+  function load() {
+    data = clone(DEFAULTS);
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+    if (!raw) return;
+    try {
+      const saved = JSON.parse(raw) || {};
+      if (saved.stats) {
+        data.stats.attempts = Number(saved.stats.attempts) || 0;
+        data.stats.correct  = Number(saved.stats.correct) || 0;
+      }
+      if (saved.settings) {
+        Object.keys(data.settings).forEach(k => {
+          if (typeof saved.settings[k] === 'string') data.settings[k] = saved.settings[k];
+        });
+      }
+      if (saved.byChar && typeof saved.byChar === 'object') {
+        Object.keys(saved.byChar).forEach(k => {
+          if (!KANA_INDEX[k]) return;
+          const v = saved.byChar[k] || {};
+          data.byChar[k] = { a: Number(v.a) || 0, c: Number(v.c) || 0 };
+        });
+      }
+      if (Array.isArray(saved.wrong)) {
+        data.wrong = saved.wrong.filter(k => typeof k === 'string' && KANA_INDEX[k]);
+      }
+      data.streak = Number(saved.streak) || 0;
+      data.bestStreak = Number(saved.bestStreak) || 0;
+    } catch (e) {
+      console.warn('저장된 학습 기록을 읽지 못했습니다.', e);
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 저장 불가 환경 무시 */ }
+  }
+
+  function addWrong(kana) {
+    if (!KANA_INDEX[kana]) return;
+    if (data.wrong.indexOf(kana) === -1) data.wrong.push(kana);
+  }
+  function removeWrong(kana) {
+    const i = data.wrong.indexOf(kana);
+    if (i > -1) data.wrong.splice(i, 1);
+  }
+
+  /** 채점 결과 저장. opts.review=true 면 맞혔을 때 오답 목록에서 제거 */
+  function recordAnswer(kana, ok, opts) {
+    opts = opts || {};
+    data.stats.attempts += 1;
+    if (ok) {
+      data.stats.correct += 1;
+      data.streak += 1;
+      if (data.streak > data.bestStreak) data.bestStreak = data.streak;
+    } else {
+      data.streak = 0;
+    }
+    const rec = data.byChar[kana] || (data.byChar[kana] = { a: 0, c: 0 });
+    rec.a += 1;
+    if (ok) rec.c += 1;
+
+    if (ok) { if (opts.review) removeWrong(kana); }
+    else if (opts.addWrong !== false) { addWrong(kana); }
+
+    save();
+    emit();
+  }
+
+  function reset() {
+    const keep = clone(data.settings);
+    data = clone(DEFAULTS);
+    data.settings = keep;
+    save();
+    emit();
+  }
+
+  return {
+    load: load, save: save, reset: reset,
+    recordAnswer: recordAnswer,
+    addWrong: addWrong, removeWrong: removeWrong,
+    removeWrongAndSave: function (k) { removeWrong(k); save(); emit(); },
+    onChange: function (fn) { listeners.push(fn); },
+    get data() { return data; },
+    accuracy: function () { return pct(data.stats.correct, data.stats.attempts); }
+  };
+})();
+
+/* ============================================================================
+ *  [SECTION 4] 음성 재생 (SpeechSynthesis, ja-JP)
+ * ========================================================================== */
+const Speaker = (function () {
+  const supported = typeof window !== 'undefined'
+    && 'speechSynthesis' in window
+    && typeof window.SpeechSynthesisUtterance === 'function';
+  let voice = null;
+
+  function refreshVoice() {
+    if (!supported) return;
+    let voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+    voice = voices.find(v => /^ja[-_]JP$/i.test(v.lang))
+         || voices.find(v => /^ja/i.test(v.lang))
+         || null;
+  }
+  if (supported) {
+    refreshVoice();
+    try {
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', refreshVoice);
+      } else {
+        window.speechSynthesis.onvoiceschanged = refreshVoice;
+      }
+    } catch (e) { /* 무시 */ }
+  }
+
+  function speak(text, opts) {
+    if (!supported || !text) return false;
+    opts = opts || {};
+    try {
+      window.speechSynthesis.cancel();
+      const u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      if (voice) u.voice = voice;
+      u.rate = opts.rate || 0.85;
+      u.pitch = 1;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) {
+      console.warn('음성 재생 실패', e);
+      return false;
+    }
+  }
+
+  return { supported: supported, speak: speak, refreshVoice: refreshVoice, hasVoice: () => !!voice };
+})();
+
+/* ============================================================================
+ *  [SECTION 5] 화면 전환 (단계 탭 / 1단계 메뉴 탭)
+ * ========================================================================== */
+const Tabs = {
+  stage: 1,
+  mode: 'learn',
+
+  renderStages() {
+    const box = $('#stageTabs');
+    if (!box) return;
+    box.innerHTML = STAGES.map(s => {
+      const active = s.id === Tabs.stage;
+      return '<button type="button" class="stage-tab' + (active ? ' is-active' : '') + '"' +
+        ' role="tab" data-stage="' + s.id + '" aria-selected="' + active + '">' +
+        esc(s.no + ' ' + s.name) + (s.ready ? '' : '<span class="tag">예정</span>') +
+        '</button>';
+    }).join('');
+    $$('#stageTabs .stage-tab').forEach(btn => {
+      btn.addEventListener('click', () => Tabs.selectStage(Number(btn.dataset.stage)));
+    });
+  },
+
+  selectStage(id) {
+    const stage = STAGES.find(s => s.id === id);
+    if (!stage) return;
+    Tabs.stage = id;
+    Tabs.renderStages();
+    if (stage.built) {
+      $('#stage1').hidden = false;
+      $('#stagePlaceholder').hidden = true;
+    } else {
+      $('#stage1').hidden = true;
+      Tabs.renderPlaceholder(stage);
+      $('#stagePlaceholder').hidden = false;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  renderPlaceholder(stage) {
+    const list = (stage.plan || []).map(p => '<li>' + esc(p) + '</li>').join('');
+    $('#stagePlaceholder').innerHTML =
+      '<div class="card placeholder">' +
+        '<div class="ph-emoji">🔒</div>' +
+        '<h2>' + esc(stage.no + ' · ' + stage.name + ' 학습') + '</h2>' +
+        '<p>' + esc(stage.desc) + ' 단계는 다음 업데이트에서 추가될 예정이에요.</p>' +
+        '<ul class="plan-list">' + list + '</ul>' +
+        '<div class="row-actions" style="justify-content:center">' +
+          '<button class="btn btn-primary" id="backToStage1" type="button">1단계로 돌아가기</button>' +
+        '</div>' +
+      '</div>';
+    const back = $('#backToStage1');
+    if (back) back.addEventListener('click', () => Tabs.selectStage(1));
+  },
+
+  selectMode(mode) {
+    Tabs.mode = mode;
+    $$('#modeTabs .mode-tab').forEach(b => {
+      const on = b.dataset.mode === mode;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const panels = { learn: '#panel-learn', quiz: '#panel-quiz', pron: '#panel-pron', review: '#panel-review', progress: '#panel-progress' };
+    Object.keys(panels).forEach(k => {
+      const el = $(panels[k]);
+      if (el) el.hidden = (k !== mode);
+    });
+    if (mode === 'review') Review.render();
+    if (mode === 'progress') Progress.render();
+    if (mode === 'quiz') Quiz.refreshPoolInfo();
+    if (mode === 'pron') Pron.refreshPoolInfo();
+  },
+
+  init() {
+    Tabs.renderStages();
+    $$('#modeTabs .mode-tab').forEach(btn => {
+      btn.addEventListener('click', () => Tabs.selectMode(btn.dataset.mode));
+    });
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 6] 문자 학습 (50음도 표 + 발음/설명)
+ * ========================================================================== */
+const Learn = {
+  script: 'hiragana',
+  group: 'seion',
+  selected: null,
+
+  init() {
+    const st = Store.data.settings;
+    Learn.script = st.script === 'katakana' ? 'katakana' : 'hiragana';
+    Learn.group = ['seion', 'dakuon', 'handakuon'].indexOf(st.group) > -1 ? st.group : 'seion';
+
+    $$('#scriptSeg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Learn.script = btn.dataset.script;
+        Store.data.settings.script = Learn.script;
+        Store.save();
+        Learn.selected = null;
+        Learn.render();
+      });
+    });
+    $$('#groupSeg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Learn.group = btn.dataset.group;
+        Store.data.settings.group = Learn.group;
+        Store.save();
+        Learn.selected = null;
+        Learn.render();
+      });
+    });
+
+    Learn.render();
+  },
+
+  render() {
+    // 상단 선택 버튼 상태
+    $$('#scriptSeg .seg-btn').forEach(b => b.classList.toggle('is-current', b.dataset.script === Learn.script));
+    $$('#groupSeg .seg-btn').forEach(b => b.classList.toggle('is-current', b.dataset.group === Learn.group));
+
+    const scriptData = STAGE1_DATA.scripts[Learn.script];
+    const groupData = STAGE1_DATA.groupInfo[Learn.group];
+    $('#learnNote').textContent = scriptData.note + '  ·  ' + groupData.label + ' ' + groupChars(Learn.script, Learn.group).length + '자';
+
+    const chars = groupChars(Learn.script, Learn.group);
+    const maxR = chars.reduce((m, c) => Math.max(m, c.r), 0);
+    let html = '';
+    for (let r = 0; r <= maxR; r++) {
+      for (let c = 0; c < 5; c++) {
+        const ch = chars.find(x => x.r === r && x.c === c);
+        if (!ch) {
+          html += '<div class="kana-cell is-empty" aria-hidden="true"></div>';
+          continue;
+        }
+        const sel = Learn.selected === ch.kana ? ' is-selected' : '';
+        html += '<button type="button" class="kana-card jp' + sel + '" data-kana="' + ch.kana +
+          '" aria-label="' + esc(ch.kana + ' ' + ch.ko[0]) + '">' +
+            '<span class="k">' + ch.kana + '</span>' +
+            '<span class="r">' + esc(ch.ko[0]) + '</span>' +
+            '<span class="ro">' + esc(ch.romaji) + '</span>' +
+          '</button>';
+      }
+    }
+    $('#kanaGrid').innerHTML = html;
+
+    $$('#kanaGrid .kana-card').forEach(card => {
+      card.addEventListener('click', () => Learn.select(card.dataset.kana));
+    });
+
+    if (Learn.selected) Learn.renderInfo();
+    else {
+      $('#learnHint').hidden = false;
+      $('#learnInfo').hidden = true;
+    }
+  },
+
+  select(kana) {
+    Learn.selected = kana;
+    $$('#kanaGrid .kana-card').forEach(c => c.classList.toggle('is-selected', c.dataset.kana === kana));
+    Learn.speak(kana);
+    Learn.renderInfo();
+  },
+
+  speak(kana) {
+    const ok = Speaker.speak(kana, { rate: 0.75 });
+    if (!ok) Learn.flashNoSpeech();
+  },
+
+  flashNoSpeech() {
+    const hint = $('#learnHint');
+    if (!hint) return;
+    hint.hidden = false;
+    hint.textContent = '🔇 이 브라우저에서는 소리를 재생할 수 없어요. 크롬·엣지·사파리에서 열어 보세요.';
+  },
+
+  renderInfo() {
+    const ch = KANA_INDEX[Learn.selected];
+    if (!ch) return;
+    const group = STAGE1_DATA.groupInfo[ch.group];
+    const readings = ch.ko.map(esc).join(' · ');
+    const romaji = esc(ch.romaji) + (ch.rAlt && ch.rAlt.length ? ' (' + ch.rAlt.map(esc).join(', ') + ')' : '');
+
+    const tips = [];
+    if (ch.tip) tips.push('<div class="tip-line">💡 ' + esc(ch.tip) + '</div>');
+    tips.push('<div class="tip-line group">' + esc(group.label) + ' · ' + esc(group.tip) + '</div>');
+
+    $('#learnHint').hidden = true;
+    const box = $('#learnInfo');
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="info-main">' +
+        '<div class="info-kana jp">' + ch.kana + '</div>' +
+        '<div>' +
+          '<div class="info-tag">' + esc(STAGE1_DATA.scripts[ch.script].label) + ' · ' + esc(group.label) + '</div>' +
+          '<div class="info-reading">' + readings + '<span class="muted">' + romaji + '</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="info-tips">' + tips.join('') + '</div>' +
+      '<div class="info-actions">' +
+        '<button class="btn btn-sm" id="infoSpeak" type="button">🔊 다시 듣기</button>' +
+        '<button class="btn btn-sm" id="infoQuiz" type="button">❓ 이 글자 퀴즈로 풀기</button>' +
+      '</div>';
+
+    const again = $('#infoSpeak');
+    if (again) again.addEventListener('click', () => Learn.speak(ch.kana));
+
+    const toQuiz = $('#infoQuiz');
+    if (toQuiz) toQuiz.addEventListener('click', () => {
+      Tabs.selectMode('quiz');
+      Quiz.start({ pool: [ch], mode: 'char2ko', size: 1, title: '이 글자 퀴즈' });
+    });
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 7] 퀴즈 엔진 (객관식 · 오답 복습 공용)
+ *  ----------------------------------------------------------------------------
+ *  문제 만들기 : buildQuestion(pool, mode)
+ *    mode 'char2ko' → 글자를 보여주고 발음 4지선다
+ *    mode 'ko2char' → 발음을 들려주고 글자 4지선다
+ *    mode 'mix'     → 문제마다 위 둘 중 하나
+ * ========================================================================== */
+const QUIZ_SIZE = 10;
+
+/** 보기 4개 만들기 : 같은 발음/같은 글자가 두 번 나오지 않게 */
+function buildQuestion(pool, mode) {
+  const target = pickOne(pool);
+  const m = mode === 'mix' ? (Math.random() < 0.5 ? 'char2ko' : 'ko2char') : mode;
+  const all = collectChars('all', 'all');
+  let options;
+
+  if (m === 'char2ko') {
+    // 발음 보기 : 같은 발음(지/즈 등)은 정답이 두 개가 되므로 제외
+    const used = {};
+    used[target.ko[0]] = true;
+    const distract = [];
+    const cand = shuffle(all.filter(c => c.script === target.script ? true : true));
+    for (let i = 0; i < cand.length && distract.length < 3; i++) {
+      const c = cand[i];
+      if (used[c.ko[0]]) continue;
+      used[c.ko[0]] = true;
+      distract.push(c.ko[0]);
+    }
+    options = [{ text: target.ko[0], ok: true, jp: false }]
+      .concat(distract.map(t => ({ text: t, ok: false, jp: false })));
+  } else {
+    // 글자 보기 : 같은 문자권에서, 같은 발음 글자는 정답이 두 개가 되므로 제외
+    const used = {};
+    used[target.kana] = true;
+    const cand = shuffle(all.filter(c => c.script === target.script
+      && c.kana !== target.kana && c.ko[0] !== target.ko[0]));
+    const distract = [];
+    for (let i = 0; i < cand.length && distract.length < 3; i++) {
+      const c = cand[i];
+      if (used[c.kana]) continue;
+      used[c.kana] = true;
+      distract.push(c.kana);
+    }
+    options = [{ text: target.kana, ok: true, jp: true }]
+      .concat(distract.map(k => ({ text: k, ok: false, jp: true })));
+  }
+
+  return { target: target, mode: m, options: shuffle(options) };
+}
+
+const Quiz = {
+  session: null,
+  lastSetup: null,
+
+  init() {
+    const st = Store.data.settings;
+    const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
+
+    Quiz.fillSelect('#qScript', ['all', 'hiragana', 'katakana'], st.quizScript);
+    Quiz.fillSelect('#qType', ['all', 'seion', 'dakuall', 'dakuon', 'handakuon'], st.quizType);
+    Quiz.fillSelect('#qMode', ['mix', 'char2ko', 'ko2char'], st.quizMode);
+
+    ['#qScript', '#qType'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.addEventListener('change', () => Quiz.refreshPoolInfo());
+    });
+
+    const startBtn = $('#qStart');
+    if (startBtn) startBtn.addEventListener('click', () => Quiz.startFromSetup());
+
+    const quit = $('#quizQuit');
+    if (quit) quit.addEventListener('click', () => Quiz.quit());
+
+    const next = $('#quizNext');
+    if (next) next.addEventListener('click', () => Quiz.nextQuestion());
+
+    Quiz.refreshPoolInfo();
+  },
+
+  fillSelect(sel, allowed, value) {
+    const el = $(sel);
+    if (!el) return;
+    el.value = allowed.indexOf(value) > -1 ? value : allowed[0];
+  },
+
+  refreshPoolInfo() {
+    const info = $('#qPoolInfo');
+    if (!info) return;
+    const scriptSel = ($('#qScript') || {}).value || 'all';
+    const typeSel = ($('#qType') || {}).value || 'all';
+    const n = collectChars(scriptSel, typeSel).length;
+    info.innerHTML = '지금 범위 : <strong>' + esc(rangeLabel(scriptSel, typeSel)) + '</strong> · ' + n + '자';
+  },
+
+  startFromSetup() {
+    const scriptSel = $('#qScript').value;
+    const typeSel = $('#qType').value;
+    const mode = $('#qMode').value;
+
+    Store.data.settings.quizScript = scriptSel;
+    Store.data.settings.quizType = typeSel;
+    Store.data.settings.quizMode = mode;
+    Store.save();
+
+    const pool = collectChars(scriptSel, typeSel);
+    if (!pool.length) { alert('선택한 범위에 글자가 없습니다.'); return; }
+    Quiz.lastSetup = { scriptSel: scriptSel, typeSel: typeSel, mode: mode };
+    Quiz.start({ pool: pool, mode: mode, size: QUIZ_SIZE, title: '퀴즈', subtitle: rangeLabel(scriptSel, typeSel) });
+  },
+
+  /** opts: { pool, mode, size, review, title } */
+  start(opts) {
+    if (!opts.pool || !opts.pool.length) return;
+    Quiz.session = {
+      pool: opts.pool.slice(),
+      mode: opts.mode || 'mix',
+      size: opts.size || QUIZ_SIZE,
+      i: 0,
+      correct: 0,
+      review: !!opts.review,
+      title: opts.title || '퀴즈',
+      subtitle: opts.subtitle || '',
+      current: null,
+      answered: false
+    };
+    $('#quizSetup').hidden = true;
+    $('#quizSummary').hidden = true;
+    $('#quizStage').hidden = false;
+    const tag = $('#quizTag');
+    if (tag) tag.textContent = Quiz.session.title;
+    Quiz.nextQuestion();
+  },
+
+  nextQuestion() {
+    const s = Quiz.session;
+    if (!s) return;
+    if (s.i >= s.size) { Quiz.finish(); return; }
+    s.i += 1;
+    s.current = buildQuestion(s.pool, s.mode);
+    s.answered = false;
+    Quiz.renderQuestion();
+  },
+
+  renderQuestion() {
+    const s = Quiz.session;
+    const q = s.current;
+    if (!q) return;
+
+    $('#quizCounter').textContent = s.i + ' / ' + s.size;
+    $('#quizScore').textContent = '정답 ' + s.correct;
+    Quiz.renderStreak();
+    $('#quizFeedback').hidden = true;
+    $('#quizNext').hidden = true;
+
+    let prompt;
+    if (q.mode === 'char2ko') {
+      prompt =
+        '<div class="quiz-prompt">' +
+          '<div class="q-label">이 글자의 발음을 고르세요</div>' +
+          '<div class="q-kana jp">' + q.target.kana + '</div>' +
+          '<button class="btn btn-sm" id="qListen" type="button">🔊 발음 듣기</button>' +
+        '</div>';
+    } else {
+      prompt =
+        '<div class="quiz-prompt">' +
+          '<div class="q-label">발음을 듣고 알맞은 글자를 고르세요</div>' +
+          '<div class="q-kana is-listen" aria-hidden="true">🔊</div>' +
+          '<button class="btn btn-listen" id="qListen" type="button">🔊 다시 듣기</button>' +
+        '</div>';
+    }
+
+    const opts = q.options.map((o, idx) =>
+      '<button type="button" class="opt-btn' + (o.jp ? ' jp' : '') + '" data-idx="' + idx + '">' +
+        '<span class="opt-key">' + (idx + 1) + '</span>' + esc(o.text) +
+      '</button>'
+    ).join('');
+
+    $('#quizBody').innerHTML = prompt + '<div class="opt-grid">' + opts + '</div>';
+
+    $$('#quizBody .opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => Quiz.answer(Number(btn.dataset.idx)));
+    });
+    const listen = $('#qListen');
+    if (listen) listen.addEventListener('click', () => Speaker.speak(q.target.kana, { rate: 0.75 }));
+
+    if (q.mode === 'ko2char' || q.mode === 'mix') {
+      // 화면이 그려진 뒤 자동 재생
+      setTimeout(() => Speaker.speak(q.target.kana, { rate: 0.75 }), 120);
+    }
+  },
+
+  answer(idx) {
+    const s = Quiz.session;
+    if (!s || s.answered || !s.current) return;
+    const q = s.current;
+    const chosen = q.options[idx];
+    if (!chosen) return;
+
+    s.answered = true;
+    const ok = !!chosen.ok;
+
+    Store.recordAnswer(q.target.kana, ok, { review: s.review });
+    if (ok) s.correct += 1;
+
+    $$('#quizBody .opt-btn').forEach(btn => {
+      const i = Number(btn.dataset.idx);
+      const o = q.options[i];
+      btn.disabled = true;
+      if (o.ok) btn.classList.add('correct');
+      if (i === idx && !o.ok) btn.classList.add('wrong');
+    });
+
+    $('#quizScore').textContent = '정답 ' + s.correct;
+    Quiz.renderStreak();
+
+    const ch = q.target;
+    const group = STAGE1_DATA.groupInfo[ch.group];
+    const tip = ch.tip ? ch.tip : group.tip;
+    let fb;
+    if (ok) {
+      fb = '<span class="fb-main">정답이에요! 🎉</span>' +
+        esc(ch.kana + ' — ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')') +
+        (s.review ? ' · 오답 목록에서 지웠어요.' : '') +
+        '<span class="fb-tip">💡 ' + esc(tip) + '</span>';
+    } else {
+      fb = '<span class="fb-main">아쉬워요! 정답은 ' + esc(ch.kana) + ' — ' + esc(ch.ko.join(' / ')) + ' (' + esc(ch.romaji) + ')</span>' +
+        '<span class="fb-tip">💡 ' + esc(tip) + '</span>';
+    }
+    const box = $('#quizFeedback');
+    box.className = 'feedback ' + (ok ? 'is-ok' : 'is-no');
+    box.innerHTML = fb;
+    box.hidden = false;
+
+    const next = $('#quizNext');
+    next.hidden = false;
+    next.textContent = (s.i >= s.size) ? '결과 보기 →' : '다음 문제 →';
+    try { next.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
+  },
+
+  renderStreak() {
+    const el = $('#quizStreak');
+    if (!el) return;
+    const n = Store.data.streak;
+    el.hidden = n < 2;
+    el.textContent = '🔥 연속 ' + n;
+  },
+
+  finish() {
+    const s = Quiz.session;
+    if (!s) return;
+    $('#quizStage').hidden = true;
+    const box = $('#quizSummary');
+    box.hidden = false;
+
+    const p = pct(s.correct, s.size);
+    let msg;
+    if (p === 100) msg = '완벽해요! 이 범위는 이제 자신 있어요 🏆';
+    else if (p >= 80) msg = '아주 좋아요! 조금만 더 반복하면 완벽해집니다 👍';
+    else if (p >= 50) msg = '좋아요, 절반 넘게 맞혔어요. 틀린 글자는 오답 복습에서 다시 봐요.';
+    else msg = '괜찮아요! 오답 복습으로 틀린 글자부터 천천히 익혀 봐요.';
+
+    const wrongNow = Store.data.wrong.length;
+    const reviewNote = s.review
+      ? '<p class="summary-msg">오답 목록에 ' + wrongNow + '자가 남았어요.</p>'
+      : '<p class="summary-msg">틀린 글자 ' + wrongNow + '자가 오답 복습에 쌓였어요.</p>';
+    const canAgain = !s.review && s.size > 1;
+
+    box.innerHTML =
+      '<div class="summary-box">' +
+        '<div class="card-sub">' + esc(s.title) + (s.subtitle ? ' · ' + esc(s.subtitle) : '') + '</div>' +
+        '<div class="summary-score">' + p + '%</div>' +
+        '<p class="summary-msg">' + esc(msg) + '</p>' +
+        '<div class="summary-grid">' +
+          '<div class="summary-cell"><b>' + s.correct + '</b><span>맞힌 문제</span></div>' +
+          '<div class="summary-cell"><b>' + (s.size - s.correct) + '</b><span>틀린 문제</span></div>' +
+          '<div class="summary-cell"><b>' + Store.data.bestStreak + '</b><span>최고 연속</span></div>' +
+        '</div>' +
+        reviewNote +
+        '<div class="row-actions" style="justify-content:center">' +
+          (s.review ? '<button class="btn" id="sumReview" type="button">오답 목록 보기</button>'
+                    : (canAgain ? '<button class="btn btn-primary" id="sumAgain" type="button">10문제 더 풀기</button>' : '')) +
+          '<button class="btn btn-ghost" id="sumSetup" type="button">' + (s.review ? '닫기' : '퀴즈 설정으로') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    const again = $('#sumAgain');
+    if (again) again.addEventListener('click', () => Quiz.startFromSetup());
+
+    const back = $('#sumReview');
+    if (back) back.addEventListener('click', () => {
+      Quiz.session = null;
+      Quiz.hideAll();
+      Tabs.selectMode('review');
+    });
+
+    const setup = $('#sumSetup');
+    if (setup) setup.addEventListener('click', () => {
+      Quiz.session = null;
+      Quiz.hideAll();
+      if (s.review) Tabs.selectMode('review');
+    });
+
+    Quiz.session = null;
+  },
+
+  /** 퀴즈 패널을 처음(설정) 상태로 되돌린다 */
+  hideAll() {
+    $('#quizStage').hidden = true;
+    $('#quizSummary').hidden = true;
+    $('#quizSetup').hidden = false;
+    Quiz.refreshPoolInfo();
+  },
+
+  quit() {
+    if (!Quiz.session) return;
+    const running = Quiz.session;
+    Quiz.session = null;
+    Quiz.hideAll();
+    if (running.review) Tabs.selectMode('review');
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 8] 발음 연습 (마이크 인식 + 한국어 텍스트 입력)
+ * ========================================================================== */
+const Pron = {
+  SR: (typeof window !== 'undefined') ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null,
+  target: null,
+  rec: null,
+  listening: false,
+  answered: false,
+  micBlocked: false,
+  count: 0,
+  pool: [],
+
+  init() {
+    const st = Store.data.settings;
+    const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v; };
+    if ($('#pScript')) setVal('#pScript', ['all', 'hiragana', 'katakana'].indexOf(st.pronScript) > -1 ? st.pronScript : 'all');
+    if ($('#pType')) setVal('#pType', ['all', 'seion', 'dakuall', 'dakuon', 'handakuon'].indexOf(st.pronType) > -1 ? st.pronType : 'all');
+
+    ['#pScript', '#pType'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.addEventListener('change', () => Pron.refreshPoolInfo());
+    });
+
+    if ($('#pronStart')) $('#pronStart').addEventListener('click', () => Pron.start());
+    if ($('#pronMicBtn')) $('#pronMicBtn').addEventListener('click', () => Pron.listen());
+    if ($('#pronSubmit')) $('#pronSubmit').addEventListener('click', () => Pron.submitText());
+    if ($('#pronInput')) $('#pronInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); Pron.submitText(); }
+    });
+    if ($('#pronNext')) $('#pronNext').addEventListener('click', () => Pron.renderTarget());
+    if ($('#pronSkip')) $('#pronSkip').addEventListener('click', () => Pron.renderTarget());
+    if ($('#pronStop')) $('#pronStop').addEventListener('click', () => Pron.stop());
+
+    if (!Pron.SR) {
+      Pron.micBlocked = true;
+      Pron.setNotice('이 브라우저는 마이크 음성 인식을 지원하지 않아 <strong>텍스트 입력 모드</strong>로 진행합니다. 아래 칸에 한국어 발음을 적어 주세요.');
+      Pron.updateMicUI();
+    }
+
+    Pron.refreshPoolInfo();
+  },
+
+  refreshPoolInfo() {
+    const info = $('#pPoolInfo');
+    if (!info) return;
+    const scriptSel = ($('#pScript') || {}).value || 'all';
+    const typeSel = ($('#pType') || {}).value || 'all';
+    const n = collectChars(scriptSel, typeSel).length;
+    info.innerHTML = '지금 범위 : <strong>' + esc(rangeLabel(scriptSel, typeSel)) + '</strong> · ' + n + '자';
+  },
+
+  setNotice(html) {
+    const el = $('#pronNotice');
+    if (!el) return;
+    if (!html) { el.hidden = true; el.innerHTML = ''; return; }
+    el.innerHTML = html;
+    el.hidden = false;
+  },
+
+  start() {
+    const scriptSel = $('#pScript').value;
+    const typeSel = $('#pType').value;
+    Store.data.settings.pronScript = scriptSel;
+    Store.data.settings.pronType = typeSel;
+    Store.save();
+
+    Pron.pool = collectChars(scriptSel, typeSel);
+    if (!Pron.pool.length) { alert('선택한 범위에 글자가 없습니다.'); return; }
+    Pron.count = 0;
+    $('#pronSetup').hidden = true;
+    $('#pronGame').hidden = false;
+    Pron.renderTarget();
+  },
+
+  stop() {
+    Pron.stopListening();
+    $('#pronGame').hidden = true;
+    $('#pronSetup').hidden = false;
+    Pron.refreshPoolInfo();
+  },
+
+  renderTarget() {
+    Pron.stopListening();
+    Pron.target = pickOne(Pron.pool);
+    Pron.answered = false;
+    Pron.count += 1;
+
+    $('#pronKana').textContent = Pron.target.kana;
+    $('#pronCounter').textContent = Pron.count + '번째 글자 · ' + STAGE1_DATA.scripts[Pron.target.script].label;
+    const reading = $('#pronReading');
+    reading.hidden = true;
+    reading.textContent = '';
+
+    $('#pronFeedback').hidden = true;
+    const next = $('#pronNext');
+    if (next) next.hidden = true;
+    const input = $('#pronInput');
+    if (input) { input.value = ''; input.disabled = false; }
+    const submit = $('#pronSubmit');
+    if (submit) submit.disabled = false;
+    const mic = $('#pronMicBtn');
+    if (mic) mic.disabled = !!Pron.micBlocked;
+
+    Pron.updateMicUI();
+    if (Pron.micBlocked && input) input.focus();
+  },
+
+  updateMicUI() {
+    const btn = $('#pronMicBtn');
+    const label = $('#pronMicLabel');
+    if (btn) {
+      btn.classList.toggle('listening', Pron.listening);
+      btn.textContent = Pron.listening ? '👂' : '🎤';
+      btn.disabled = !!Pron.micBlocked || Pron.answered;
+    }
+    if (label) {
+      if (Pron.listening) label.textContent = '듣고 있어요… 글자를 읽어 보세요';
+      else if (Pron.micBlocked) label.textContent = '텍스트 입력으로 진행해요';
+      else label.textContent = '눌러서 발음하기';
+    }
+  },
+
+  /* --- 마이크 --- */
+  listen() {
+    if (!Pron.target) return;
+    if (Pron.answered) return;
+    if (!Pron.SR) {
+      Pron.micBlocked = true;
+      Pron.setNotice('이 브라우저는 마이크 음성 인식을 지원하지 않아 <strong>텍스트 입력 모드</strong>로 진행합니다.');
+      Pron.updateMicUI();
+      return;
+    }
+    if (Pron.listening) { Pron.stopListening(); return; }
+
+    try {
+      const rec = new Pron.SR();
+      rec.lang = 'ja-JP';
+      rec.interimResults = false;
+      rec.maxAlternatives = 3;
+      rec.continuous = false;
+      Pron.rec = rec;
+      let gotResult = false;
+
+      rec.onresult = ev => {
+        gotResult = true;
+        const alternatives = [];
+        const res = ev.results[0];
+        for (let i = 0; i < res.length; i++) alternatives.push(res[i].transcript);
+        Pron.gradeMic(alternatives);
+      };
+      rec.onerror = ev => {
+        Pron.listening = false;
+        Pron.updateMicUI();
+        Pron.handleMicError(ev && ev.error ? ev.error : 'unknown');
+      };
+      rec.onend = () => {
+        Pron.listening = false;
+        Pron.updateMicUI();
+        if (!gotResult && !Pron.answered) {
+          Pron.setNotice('소리가 잘 들리지 않았어요. 한 번 더 말해 보거나 아래 칸에 발음을 적어 주세요.');
+        }
+      };
+
+      Pron.listening = true;
+      Pron.setNotice('');
+      Pron.updateMicUI();
+      rec.start();
+    } catch (e) {
+      Pron.handleMicError('start-failed');
+    }
+  },
+
+  stopListening() {
+    if (Pron.rec) {
+      try { Pron.rec.onresult = null; Pron.rec.onerror = null; Pron.rec.onend = null; Pron.rec.abort(); } catch (e) { /* 무시 */ }
+    }
+    Pron.rec = null;
+    Pron.listening = false;
+    Pron.updateMicUI();
+  },
+
+  handleMicError(error) {
+    const messages = {
+      'not-allowed': '마이크 권한이 허용되지 않았어요. 주소창의 마이크 아이콘에서 허용으로 바꾸면 다시 쓸 수 있어요. 지금은 <strong>텍스트 입력 모드</strong>로 진행할게요.',
+      'service-not-allowed': '이 환경에서는 마이크 인식 서비스가 막혀 있어요(file://로 열었을 때 자주 생깁니다). <strong>텍스트 입력 모드</strong>로 진행할게요.',
+      'audio-capture': '마이크를 찾을 수 없어요. 마이크가 연결되어 있는지 확인하고, 지금은 <strong>텍스트 입력</strong>으로 진행해 주세요.',
+      'network': '음성 인식 서버에 연결하지 못했어요. <strong>텍스트 입력 모드</strong>로 바꿀게요.',
+      'no-speech': '소리가 들리지 않았어요. 다시 눌러 말해 보거나 아래 칸에 발음을 적어 주세요.',
+      'aborted': ''
+    };
+    const msg = messages[error];
+    if (msg === '') return;
+    if (msg) Pron.setNotice(msg);
+    else Pron.setNotice('마이크를 쓰지 못했어요(' + esc(error) + '). <strong>텍스트 입력</strong>으로 진행해 주세요.');
+
+    if (error !== 'no-speech') Pron.micBlocked = true;
+    Pron.updateMicUI();
+    const input = $('#pronInput');
+    if (Pron.micBlocked && input) input.focus();
+  },
+
+  /** 마이크로 들린 일본어(후보들)와 정답 비교 */
+  gradeMic(alternatives) {
+    const ok = alternatives.some(t => Pron.matchSpoken(t, Pron.target));
+    const heard = alternatives.filter(Boolean).join(' / ');
+    Pron.resolve(ok, heard ? '들은 말 : ' + heard : '');
+  },
+
+  /** 들린 일본어 문자열이 목표 글자와 같은 소리인지 */
+  matchSpoken(text, target) {
+    if (!text || !target) return false;
+    const t = String(text).replace(/[\s。、,.!?！？「」『』…・~〜ー]/g, '');
+    if (!t) return false;
+
+    const pair = SCRIPT_PAIR[target.kana];
+    if (t.indexOf(target.kana) > -1) return true;
+    if (pair && t.indexOf(pair) > -1) return true;
+
+    // 아는 글자만 골라 로마자로 바꿔 비교 (예: "かあ", "カ" 처럼 길게/다르게 인식된 경우)
+    const kana = Array.from(t).filter(ch => !!KANA_INDEX[ch]);
+    if (!kana.length) return false;
+    const accepted = [target.romaji].concat(target.rAlt || []);
+    const first = KANA_INDEX[kana[0]];
+    if (first && accepted.indexOf(first.romaji) > -1) return true;
+    let rom = '';
+    kana.forEach(ch => { rom += KANA_INDEX[ch].romaji; });
+    return accepted.indexOf(rom) > -1;
+  },
+
+  /* --- 텍스트 입력 --- */
+  submitText() {
+    if (!Pron.target || Pron.answered) return;
+    const input = $('#pronInput');
+    const raw = input ? input.value : '';
+    if (!raw || !raw.trim()) {
+      Pron.setNotice('발음을 적어 주세요. 예: 카, 가, 츠, 즈');
+      if (input) input.focus();
+      return;
+    }
+    const ok = Pron.gradeText(raw, Pron.target);
+    Pron.resolve(ok, '입력한 발음 : ' + raw.trim());
+  },
+
+  /** 한국어 발음 / 로마자 / 일본어 글자 모두 허용 */
+  gradeText(raw, target) {
+    const cleaned = String(raw).trim().replace(/[\s.,!?~〜·]/g, '');
+    if (!cleaned) return false;
+    const lower = cleaned.toLowerCase();
+
+    // 1) 한국어 발음(복수 허용)
+    if (target.ko.some(k => k.replace(/\s+/g, '') === cleaned)) return true;
+    // 2) 일본어 글자 그대로 (히라가나/가타카나 어느 쪽으로 적어도 허용)
+    if (cleaned === target.kana) return true;
+    if (SCRIPT_PAIR[target.kana] && cleaned === SCRIPT_PAIR[target.kana]) return true;
+    // 3) 로마자
+    if (/^[a-z]+$/.test(lower)) {
+      const accepted = [target.romaji].concat(target.rAlt || []).map(r => r.toLowerCase());
+      if (accepted.indexOf(lower) > -1) return true;
+    }
+    return false;
+  },
+
+  resolve(ok, heardText) {
+    Pron.answered = true;
+    Store.recordAnswer(Pron.target.kana, ok);
+
+    const ch = Pron.target;
+    const reading = $('#pronReading');
+    reading.hidden = false;
+    reading.textContent = ch.ko.join(' / ') + '  (' + ch.romaji + ')';
+
+    const group = STAGE1_DATA.groupInfo[ch.group];
+    const tip = ch.tip ? ch.tip : group.tip;
+    const box = $('#pronFeedback');
+    box.className = 'feedback ' + (ok ? 'is-ok' : 'is-no');
+    box.innerHTML =
+      '<span class="fb-main">' + (ok ? '발음 성공! 🎉' : '조금 달라요. 정답은 ' + esc(ch.ko.join(' / '))) + '</span>' +
+      esc(ch.kana + ' — ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')') +
+      (heardText ? '<span class="fb-tip">' + esc(heardText) + '</span>' : '') +
+      '<span class="fb-tip">💡 ' + esc(tip) + '</span>';
+    box.hidden = false;
+
+    if (ok) Speaker.speak(ch.kana, { rate: 0.75 });
+
+    const input = $('#pronInput');
+    if (input) input.disabled = true;
+    const submit = $('#pronSubmit');
+    if (submit) submit.disabled = true;
+    const next = $('#pronNext');
+    if (next) {
+      next.hidden = false;
+      next.textContent = '다음 글자 →';
+      try { next.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
+    }
+    Pron.updateMicUI();
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 9] 오답 복습
+ * ========================================================================== */
+const Review = {
+  init() {
+    if ($('#reviewStart')) $('#reviewStart').addEventListener('click', () => Review.startQuiz());
+  },
+
+  render() {
+    const wrong = Store.data.wrong.slice();
+    const countEl = $('#reviewCount');
+    if (countEl) countEl.textContent = wrong.length + '자';
+
+    const list = $('#reviewList');
+    const empty = $('#reviewEmpty');
+    const startBtn = $('#reviewStart');
+
+    if (!list) return;
+    if (!wrong.length) {
+      list.innerHTML = '';
+      if (empty) {
+        empty.innerHTML = '<div class="empty-box"><span class="big">🎉</span>지금은 틀린 글자가 없어요.<br />퀴즈를 풀다 틀린 글자가 여기에 모입니다.</div>';
+      }
+      if (startBtn) startBtn.hidden = true;
+      return;
+    }
+
+    if (empty) empty.innerHTML = '';
+    list.innerHTML = wrong.map(k => {
+      const c = KANA_INDEX[k] || { kana: k, ko: [''] };
+      return '<div class="review-chip">' +
+        '<button type="button" class="rc-kana jp" data-kana="' + k + '">' +
+          '<span class="kc">' + k + '</span><span class="kr">' + esc(c.ko[0]) + '</span>' +
+        '</button>' +
+        '<button type="button" class="rc-del" data-del="' + k + '" aria-label="' + esc(k) + ' 목록에서 빼기">×</button>' +
+      '</div>';
+    }).join('');
+
+    $$('#reviewList .rc-kana').forEach(b => {
+      b.addEventListener('click', () => Speaker.speak(b.dataset.kana, { rate: 0.75 }));
+    });
+    $$('#reviewList .rc-del').forEach(b => {
+      b.addEventListener('click', () => { Store.removeWrongAndSave(b.dataset.del); });
+    });
+    if (startBtn) startBtn.hidden = false;
+  },
+
+  startQuiz() {
+    const pool = Store.data.wrong.map(k => KANA_INDEX[k]).filter(Boolean);
+    if (!pool.length) return;
+    Tabs.selectMode('quiz');
+    Quiz.start({
+      pool: pool,
+      mode: 'mix',
+      size: Math.min(10, pool.length),
+      review: true,
+      title: '오답 복습',
+      subtitle: '틀린 글자 ' + pool.length + '자'
+    });
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 10] 진도
+ * ========================================================================== */
+const Progress = {
+  init() {
+    if ($('#resetBtn')) {
+      $('#resetBtn').addEventListener('click', () => {
+        const ok = window.confirm('학습 기록을 모두 지울까요?\n점수·오답·설정이 처음 상태로 돌아갑니다.');
+        if (!ok) return;
+        Store.reset();
+        Learn.selected = null;
+        Learn.render();
+        Review.render();
+        Progress.render();
+      });
+    }
+  },
+
+  render() {
+    const d = Store.data;
+    const acc = pct(d.stats.correct, d.stats.attempts);
+    const set = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
+    set('#statAttempts', d.stats.attempts);
+    set('#statCorrect', d.stats.correct);
+    set('#statAcc', acc + '%');
+    set('#statWrong', d.wrong.length);
+
+    // 1단계 목표 : 20문제 이상 & 정답률 80%
+    const goalMet = d.stats.attempts >= 20 && acc >= 80;
+    const attemptsPart = Math.min(100, Math.round(d.stats.attempts / 20 * 100));
+    const accPart = Math.min(100, acc);
+    const goalPct = goalMet ? 100 : Math.round(Math.min(attemptsPart, accPart));
+    const bar = $('#goalBar');
+    if (bar) bar.style.width = goalPct + '%';
+    set('#goalPct', goalPct + '%');
+    const note = $('#goalNote');
+    if (note) {
+      if (!d.stats.attempts) note.textContent = '퀴즈를 20문제 이상 풀고 정답률 80%를 넘으면 1단계 목표를 달성합니다.';
+      else if (goalMet) note.textContent = '🎉 1단계 목표 달성! 2단계(단어)는 다음 업데이트에서 열립니다.';
+      else {
+        const need = Math.max(0, 20 - d.stats.attempts);
+        note.textContent = (need ? need + '문제 더 풀고, ' : '') + '정답률을 80% 이상으로 올리면 목표 달성이에요. (지금 ' + acc + '%)';
+      }
+    }
+
+    // 많이 틀린 글자 TOP 5
+    const weak = Object.keys(d.byChar)
+      .map(k => ({ kana: k, a: d.byChar[k].a, c: d.byChar[k].c, miss: d.byChar[k].a - d.byChar[k].c }))
+      .filter(x => x.miss > 0)
+      .sort((x, y) => y.miss - x.miss || y.a - x.a)
+      .slice(0, 5);
+
+    const weakBox = $('#weakList');
+    if (weakBox) {
+      if (!weak.length) {
+        weakBox.innerHTML = '<p class="hint" style="text-align:left">아직 틀린 글자가 없어요. 퀴즈를 풀면 여기에 약한 글자가 표시됩니다.</p>';
+      } else {
+        weakBox.innerHTML = weak.map(w => {
+          const ch = KANA_INDEX[w.kana] || { ko: [''] };
+          return '<div class="weak-row">' +
+            '<span class="wk jp">' + w.kana + '</span>' +
+            '<span class="wr">' + esc(ch.ko.join(' / ')) + '</span>' +
+            '<span class="wc">' + w.miss + '번 틀림 / ' + w.a + '번</span>' +
+          '</div>';
+        }).join('');
+      }
+    }
+  }
+};
+
+/* ============================================================================
+ *  [SECTION 11] 공통 렌더 · 앱 시작
+ * ========================================================================== */
+function renderHeaderStats() {
+  const el = $('#headerStats');
+  if (!el) return;
+  const d = Store.data;
+  if (!d.stats.attempts) {
+    el.innerHTML = '<span class="hs-sub">아직 기록 없음</span>';
+    return;
+  }
+  el.innerHTML =
+    '<span class="hs-strong">' + pct(d.stats.correct, d.stats.attempts) + '%</span>' +
+    '<span class="hs-sub">정답률 · ' + d.stats.attempts + '문제</span>';
+}
+
+function initApp() {
+  Store.load();
+
+  Tabs.init();
+  Learn.init();
+  Quiz.init();
+  Pron.init();
+  Review.init();
+  Progress.init();
+
+  Tabs.selectMode('learn');
+  renderHeaderStats();
+  Review.render();
+  Progress.render();
+
+  // 채점이 일어나면 화면 숫자 갱신
+  Store.onChange(() => {
+    renderHeaderStats();
+    if (Tabs.mode === 'review') Review.render();
+    if (Tabs.mode === 'progress') Progress.render();
+  });
+
+  // 키보드 : 1~4번 보기, Enter 다음 문제
+  document.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (Tabs.mode === 'quiz' && Quiz.session) {
+      if (/^[1-4]$/.test(e.key)) {
+        const btns = $$('#quizBody .opt-btn');
+        const idx = Number(e.key) - 1;
+        if (btns[idx] && !btns[idx].disabled) btns[idx].click();
+      } else if (e.key === 'Enter' && tag !== 'BUTTON' && !$('#quizNext').hidden) {
+        $('#quizNext').click();
+      }
+    }
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
+
+/* 테스트·확장용 공개 (2~5단계에서 재사용) */
+window.JP = {
+  data: STAGE1_DATA,
+  stages: STAGES,
+  collectChars: collectChars,
+  groupChars: groupChars,
+  rangeLabel: rangeLabel,
+  buildQuestion: buildQuestion,
+  kanaIndex: KANA_INDEX,
+  scriptPair: SCRIPT_PAIR,
+  Store: Store,
+  Speaker: Speaker,
+  Tabs: Tabs,
+  Learn: Learn,
+  Quiz: Quiz,
+  Pron: Pron,
+  Review: Review,
+  Progress: Progress
+};
+</script>
+</body>
+</html>
