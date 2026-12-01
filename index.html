@@ -2216,7 +2216,7 @@ const Pron = {
       wordEl.classList.toggle('is-char', !W);
     }
     const meanEl = $('#pronMean');
-    if (meanEl) meanEl.textContent = W ? (W.ko + ' · ' + W.mean) : (ch.ko.join(' / ') + ' · 글자 연습');
+    if (meanEl) meanEl.textContent = W ? Pron.wordLabel(W) : (ch.ko.join(' / ') + ' · 글자 연습');
     const promptEl = $('#pronPromptLabel');
     if (promptEl) promptEl.textContent = W ? '이 단어를 소리 내어 읽어 보세요' : '이 글자를 소리 내어 읽어 보세요';
     if ($('#pronKana')) $('#pronKana').textContent = ch.kana;
@@ -2422,6 +2422,12 @@ const Pron = {
     const kanji = row[3] ? (Array.isArray(row[3]) ? row[3].slice() : [row[3]]) : [];
     const extra = row[4] ? (Array.isArray(row[4]) ? row[4].slice() : [row[4]]) : [];
     return { w: row[0], ko: row[1], mean: row[2], kanji: kanji, romaji: Pron.kanaRomaji(row[0]), romajiAlts: extra };
+  },
+
+  /** 단어의 발음·뜻 한 줄 (같으면 하나만) */
+  wordLabel(M) {
+    if (!M) return null;
+    return (M.ko === M.mean) ? M.ko : (M.ko + ' · ' + M.mean);
   },
 
   /** 단어를 로마자로 : かさ → kasa, がっこう → gakkou, ケーキ → keeki */
@@ -2714,7 +2720,7 @@ const Pron = {
     const ch = Pron.target;
     const W = Pron.word || Pron.wordMeta(ch);
     const answer = W
-      ? (W.w + ' — ' + W.ko + ' (' + W.mean + ')')
+      ? (W.w + ' — ' + Pron.wordLabel(W))
       : (ch.kana + ' — ' + ch.ko.join(' / ') + ' (' + ch.romaji + ')');
 
     const group = STAGE1_DATA.groupInfo[ch.group];
