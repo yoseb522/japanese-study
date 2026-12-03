@@ -698,8 +698,9 @@ h1,h2,h3{margin:0;line-height:1.3}
 </main>
 
 <footer class="footer wrap">
-  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.5 (1단계)</p>
-  <p>v1.5 : 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ)은 장음을 빼고 다른 행보다 조금만 느린 속도로 읽습니다. 마이크는 버튼을 누른 그 순간 쉼 없이 새로 열어(같은 클릭 안에서 시작) iOS 에서 두 번째 단어부터 인식이 안 되던 문제를 고쳤고, 듣는 중·목소리 감지·인식된 말·오류 코드를 화면에 그대로 보여 줍니다.</p>
+  <p>단계별 일본어 학습 및 실력 향상 프로그램 · v1.6 (1단계)</p>
+  <p>v1.6 : 마이크 음성 인식기를 단어마다 새로 만들지 않고 하나를 계속 다시 써서, iOS 사파리에서 <b>두 번째 단어부터</b> 마이크가 멈춰 “듣고 있어요”에 머물던 문제를 고쳤습니다. 마이크가 실제로 열렸는지를 “마이크 여는 중…” → “듣는 중…”으로 나눠 보여 주고, 멈출 때는 abort 대신 정상 종료(stop)를 써서 다음 단어에 마이크가 막히지 않게 했습니다.</p>
+  <p>v1.5 : 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ)은 장음을 빼고 다른 행보다 조금만 느린 속도로 읽습니다. 마이크는 버튼을 누른 그 순간 쉼 없이 열고(같은 클릭 안에서 시작), 듣는 중·목소리 감지·인식된 말·오류 코드를 화면에 그대로 보여 줍니다.</p>
   <p>v1.4 : 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ) 한 글자를 장음(あーー)으로 늘려 더 느리고 길게 읽어 줍니다. 마이크는 단어를 바꿀 때마다 이전 인식 세션을 끊고 새로 열어, 두 번째 단어부터 마이크가 안 들리던 iOS 문제를 고쳤습니다.</p>
   <p>v1.3 : 발음 연습을 글자 대신 <b>단어</b>로 바꿨습니다(か → かさ, カ → カメラ 등 142자 대표 단어). 마이크는 1~5순위 후보를 모두 보고, 짧은 어미·추임새가 붙어도 같은 발음으로 채점합니다.</p>
   <p>v1.2 : 발음 소리를 천천히 한 번만 들려주고, 모음만 있는 아행(あ·い·う·え·お / ア·イ·ウ·エ·オ)은 한 단계 더 느리고 또렷하게 읽어 줍니다.</p>
@@ -2105,8 +2106,12 @@ const Pron = {
   SR: (typeof window !== 'undefined') ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null,
   target: null,
   word: null,
-  rec: null,
-  listening: false,
+  rec: null,          // 지금 열려 있는 세션의 인식기 (= sharedRec)
+  sharedRec: null,    // 한 번만 만들어 계속 쓰는 SpeechRecognition 인스턴스 (v1.6)
+  active: false,      // 세션이 열려 있음 (onstart 전에도 true)
+  sessionId: 0,       // 지난 세션의 늦은 이벤트를 버리기 위한 번호
+  guardTimer: null,   // stop() 이 안 먹힐 때 abort 로 끊는 안전 타이머
+  listening: false,   // 실제 "듣는 중" (onstart 가 와야 켜진다)
   answered: false,
   micBlocked: false,
   count: 0,
@@ -2116,6 +2121,7 @@ const Pron = {
   stopTimer: null,
   /* 앞뒤가 잘리지 않게 충분히 기다렸다가 멈춘다(사파리는 말이 끝나도 onend가 늦다) */
   MAX_LISTEN_MS: 9000,
+  STOP_GUARD_MS: 1800,
 
   init() {
     const st = Store.data.settings;
@@ -2264,6 +2270,7 @@ const Pron = {
     }
     if (label) {
       if (Pron.listening) label.textContent = '듣고 있어요… 단어를 읽어 보세요';
+      else if (Pron.active) label.textContent = '마이크 여는 중…';
       else if (Pron.micBlocked) label.textContent = '텍스트 입력으로 진행해요';
       else label.textContent = '눌러서 발음하기';
     }
@@ -2276,12 +2283,21 @@ const Pron = {
     }
   },
 
+  clearGuardTimer() {
+    if (Pron.guardTimer) {
+      try { clearTimeout(Pron.guardTimer); } catch (e) { /* 무시 */ }
+      Pron.guardTimer = null;
+    }
+  },
+
   /* --- 마이크 --------------------------------------------------------------
-   *  iOS 사파리/WKWebView 는 setTimeout 안에서 부른 start() 를 사용자 제스처 밖으로
-   *  보고 조용히 막거나 인식을 걸러 낸다(첫 단어만 되고 다음부터 무응답).
-   *  → v1.5 : 쉬는 시간(MIC_RESET_MS)을 없애고, 버튼 클릭 이벤트 핸들러 안에서
-   *    **동기적으로** 이전 인스턴스 정리(핸들러 제거 + abort) → new SR → start()
-   *    를 한 번에 끝낸다. 전부 같은 제스처 안에서 실행된다. */
+   *  iOS 사파리/WKWebView 는 SpeechRecognition 인스턴스를 매번 새로 만들면
+   *  두 번째 세션부터 start() 뒤에 onstart·onresult·onend 가 오지 않은 채
+   *  "듣는 중" 에서 멈춰 버린다(첫 단어만 되고 두 번째부터 무응답).
+   *  → v1.6 : 인스턴스는 처음 한 번만 만들어(Pron.sharedRec) 계속 재사용하고,
+   *    세션마다 핸들러만 새로 붙인다. onend 가 이미 와서 세션이 닫혀 있으면
+   *    다음 listen() 은 같은 제스처 안에서 기존 인스턴스에 곧바로 start() 한다.
+   *    abort() 는 stop() 이 말을 끝내지 못할 때와 치명 오류일 때만 쓴다. */
   listen() {
     if (!Pron.target || Pron.answered) return;
     if (!Pron.SR) {
@@ -2290,8 +2306,8 @@ const Pron = {
       Pron.updateMicUI();
       return;
     }
-    /* 듣는 중이면 한 번 더 누른 것으로 보고 깨끗이 멈춘다 */
-    if (Pron.listening) { Pron.stopListening(); return; }
+    /* 듣는 중이면 한 번 더 누른 것으로 보고, 지금까지 들은 말로 채점하며 멈춘다 */
+    if (Pron.active) { Pron.stopListening({ grade: true }); return; }
 
     /* 읽어 주는 소리(TTS)가 아직 재생 중이면 iOS 오디오 세션이 잡혀
        마이크가 열리지 않으므로 먼저 끊는다. */
@@ -2300,46 +2316,117 @@ const Pron = {
       if (synth && synth.speaking && typeof synth.cancel === 'function') synth.cancel();
     } catch (e) { /* 무시 */ }
 
-    Pron.stopListening();        // 이전 세션 정리 (핸들러 제거 + abort)
-    Pron.beginSession();         // 같은 제스처 안에서 곧바로 새 인스턴스로 시작
+    Pron.startSession();         // 클릭 핸들러 안에서 동기적으로 시작 (제스처 유지)
   },
 
-  /** 새 인스턴스로 실제 인식을 시작한다 (listen 안에서 동기 호출) */
-  beginSession() {
+  /** 인식기 설정 (iOS 는 세션이 끝나면 속성을 되돌리기도 해 start 전에 다시 넣는다) */
+  configRec(rec) {
+    rec.lang = 'ja-JP';
+    rec.interimResults = true;   // 말하는 중에도 화면에 보이게
+    rec.maxAlternatives = 5;     // 한자·가타카나 등 다른 후보도 받는다
+    rec.continuous = false;      // 한 번 말하고 끝나면 자동 채점
+    return rec;
+  },
+
+  /** SpeechRecognition 은 처음 한 번만 만든다 */
+  newRec() {
+    return Pron.configRec(new Pron.SR());
+  },
+
+  /** 인스턴스를 버린다 (start() 가 던졌거나 치명 오류일 때만) */
+  dropSharedRec() {
+    const rec = Pron.sharedRec;
+    Pron.sharedRec = null;
+    Pron.rec = null;
+    if (rec) {
+      try {
+        rec.onstart = null; rec.onspeechstart = null; rec.onresult = null;
+        rec.onerror = null; rec.onend = null;
+        rec.abort();
+      } catch (e) { /* 무시 */ }
+    }
+  },
+
+  /** 세션 하나를 연다. 인스턴스는 재사용하고 핸들러만 새로 붙인다. */
+  startSession() {
     if (!Pron.target || Pron.answered) return;
 
-    let rec;
-    try {
-      rec = new Pron.SR();
-      rec.lang = 'ja-JP';
-      rec.interimResults = true;   // 말하는 중에도 화면에 보이게
-      rec.maxAlternatives = 5;     // 한자·가타카나 등 다른 후보도 받는다
-      rec.continuous = false;      // 한 번 말하고 끝나면 자동 채점
-    } catch (e) {
-      Pron.handleMicError('start-failed');
-      return;
+    let rec = Pron.sharedRec;
+    if (!rec) {
+      try { rec = Pron.newRec(); }
+      catch (e) { Pron.handleMicError('start-failed'); return; }
+      Pron.sharedRec = rec;
     }
+    Pron.configRec(rec);         // 재사용하는 인스턴스도 시작 전에 설정을 다시 넣는다
 
+    Pron.clearStopTimer();
+    Pron.clearGuardTimer();
+    Pron.sessionId = (Pron.sessionId || 0) + 1;
+    const sid = Pron.sessionId;
     const heard = [];    // final 결과의 1~5순위 후보 (전부 보관)
     const live = [];     // interim 결과의 1~5순위 후보 (마지막 것만 유지)
+
     Pron.rec = rec;
+    Pron.active = true;          // 세션이 열려 있음 (onstart 전에도)
+    Pron.listening = false;      // 실제 "듣는 중" 은 onstart 가 와야 켜진다
     Pron.interim = '';
     Pron.lastError = '';
+    Pron.bindSession(rec, sid, heard, live);
 
-    /* 상태 표시줄 : 마이크가 열렸는지 / 목소리가 잡혔는지 / 무엇으로 들었는지
-       를 그대로 보여 준다. "인식이 안 된다"는 말이 마이크 문제인지 인식 문제인지
-       화면만 보면 구분된다. */
+    /* 상태 표시줄 : 마이크가 열렸는지(onstart) / 목소리가 잡혔는지(onspeechstart)
+       / 무엇으로 들었는지(onresult) 를 그대로 보여 준다. onstart 가 오지 않으면
+       화면이 "마이크 여는 중…" 에서 멈춰 있어 바로 알 수 있다. */
+    Pron.setNotice('');
+    Pron.setHeard('🎤', '마이크 여는 중…', true);
+    Pron.updateMicUI();
+
+    if (!Pron.startRec(rec)) {
+      /* 첫 시도가 던졌으면 이 인스턴스를 버리고 한 번만 새로 만들어 다시 시도 */
+      Pron.dropSharedRec();
+      try { rec = Pron.newRec(); } catch (e) { Pron.failSession(); return; }
+      Pron.sharedRec = rec;
+      Pron.rec = rec;
+      Pron.bindSession(rec, sid, heard, live);
+      if (!Pron.startRec(rec)) { Pron.failSession(); return; }
+    }
+
+    Pron.stopTimer = setTimeout(function () {
+      if (sid !== Pron.sessionId) return;
+      if (!Pron.active && !Pron.listening) return;
+      Pron.stopListening({ grade: true });   // 안전장치 : 너무 오래 열려 있으면 멈춘다
+    }, Pron.MAX_LISTEN_MS);
+  },
+
+  startRec(rec) {
+    try { rec.start(); return true; } catch (e) { return false; }
+  },
+
+  failSession() {
+    Pron.listening = false;
+    Pron.active = false;
+    Pron.rec = null;
+    Pron.clearStopTimer();
+    Pron.clearGuardTimer();
+    Pron.setHeard('⚠️ 마이크 오류', 'start-failed', false);
+    Pron.handleMicError('start-failed');
+  },
+
+  /** 세션마다 핸들러를 새로 붙인다. 번호가 달라진(지난) 세션의 이벤트는 무시한다. */
+  bindSession(rec, sid, heard, live) {
     rec.onstart = function () {
+      if (sid !== Pron.sessionId) return;
       Pron.listening = true;
       Pron.updateMicUI();
       Pron.setHeard('🎤', '듣는 중… 말하세요', true);
     };
 
     rec.onspeechstart = function () {
+      if (sid !== Pron.sessionId) return;
       Pron.setHeard('🗣️', '목소리 감지됨!', true);
     };
 
     rec.onresult = function (ev) {
+      if (sid !== Pron.sessionId) return;
       try {
         const results = (ev && ev.results) ? ev.results : [];
         let interim = '';
@@ -2368,21 +2455,29 @@ const Pron = {
     };
 
     rec.onerror = function (ev) {
+      if (sid !== Pron.sessionId) return;
       const code = (ev && ev.error) ? String(ev.error) : 'unknown';
       const detail = (ev && ev.message) ? String(ev.message) : '';
       Pron.lastError = code;
       Pron.listening = false;
+      Pron.active = false;
       Pron.clearStopTimer();
+      Pron.clearGuardTimer();
       Pron.rec = null;
       Pron.updateMicUI();
       if (code === 'aborted') return;            // 우리가 직접 멈춘 경우
+      /* aborted·no-speech 는 인스턴스 문제가 아니므로 그대로 두고 다음 말에 재사용 */
+      if (code !== 'no-speech') Pron.dropSharedRec();
       Pron.setHeard('⚠️ 마이크 오류', code + (detail ? ' · ' + detail : ''), false);
       Pron.handleMicError(code, detail);
     };
 
     rec.onend = function () {
+      if (sid !== Pron.sessionId) return;
       Pron.listening = false;
+      Pron.active = false;
       Pron.clearStopTimer();
+      Pron.clearGuardTimer();
       Pron.rec = null;
       Pron.updateMicUI();
       if (Pron.lastError || Pron.answered) return;   // onerror 에서 이미 안내함
@@ -2397,41 +2492,46 @@ const Pron = {
       }
       Pron.gradeMic(alts);   // 말이 끝나면 자동 채점
     };
-
-    Pron.listening = true;
-    Pron.setNotice('');
-    Pron.setHeard('🎤', '듣는 중… 말하세요', true);
-    Pron.updateMicUI();
-
-    try {
-      rec.start();
-    } catch (e) {
-      Pron.listening = false;
-      Pron.rec = null;
-      Pron.setHeard('⚠️ 마이크 오류', 'start-failed', false);
-      Pron.handleMicError('start-failed');
-      return;
-    }
-
-    Pron.clearStopTimer();
-    Pron.stopTimer = setTimeout(function () {
-      if (!Pron.listening) return;
-      try { rec.stop(); } catch (e) { /* 무시 */ }
-    }, Pron.MAX_LISTEN_MS);
   },
 
-  stopListening() {
+  /** 지금 세션을 멈춘다.
+   *  opts.grade === true  : 사용자가 마이크를 한 번 더 눌렀거나 시간이 다 된 경우.
+   *                         들은 말이 있으면 onend 에서 그대로 채점한다.
+   *  opts.grade === false : 다음 단어로 넘어가거나 나갈 때. 늦게 오는 이벤트는 버린다. */
+  stopListening(opts) {
+    const grade = !!(opts && opts.grade);
     Pron.clearStopTimer();
-    if (Pron.rec) {
-      try {
-        Pron.rec.onresult = null; Pron.rec.onerror = null; Pron.rec.onend = null;
-        Pron.rec.onstart = null; Pron.rec.onspeechstart = null;
-        Pron.rec.abort();
-      } catch (e) { /* 무시 */ }
+    Pron.clearGuardTimer();
+    const rec = Pron.sharedRec;
+    const wasActive = Pron.active;
+
+    if (!grade) {
+      /* 지난 세션의 늦은 onresult·onend 는 번호가 달라져 무시된다 */
+      Pron.sessionId = (Pron.sessionId || 0) + 1;
+      Pron.active = false;
+      Pron.listening = false;
+      Pron.rec = null;
     }
-    Pron.rec = null;
-    Pron.listening = false;
     Pron.updateMicUI();
+
+    if (!wasActive || !rec) return;
+
+    /* abort() 는 iOS 에서 오디오 세션을 물고 늘어질 수 있어 stop() 을 먼저 쓴다 */
+    try { rec.stop(); } catch (e) { /* 무시 */ }
+
+    /* stop() 이 곧바로 onend 를 불러 세션이 닫혔으면 안전 타이머는 필요 없다 */
+    if (grade && Pron.active) {
+      const token = Pron.sessionId;
+      Pron.guardTimer = setTimeout(function () {
+        Pron.guardTimer = null;
+        if (Pron.sessionId !== token) return;   // 그 사이 새 세션이 열렸으면 건드리지 않음
+        Pron.active = false;
+        Pron.listening = false;
+        Pron.rec = null;
+        try { rec.abort(); } catch (e) { /* 무시 */ }
+        Pron.updateMicUI();
+      }, Pron.STOP_GUARD_MS);
+    }
   },
 
   handleMicError(error, detail) {
